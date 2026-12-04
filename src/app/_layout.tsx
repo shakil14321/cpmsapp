@@ -57,6 +57,8 @@ export default function RootLayout() {
               name="accept-invitation"
               options={{ title: 'Accept invitation' }}
             />
+            {/* Pushed from the Orders and My work tabs. */}
+            <Stack.Screen name="orders/[id]" options={{ title: 'Order' }} />
             <Stack.Screen name="profile" options={{ title: 'Profile' }} />
             <Stack.Screen
               name="change-password"

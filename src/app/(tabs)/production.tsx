@@ -1,24 +1,362 @@
-import { StyleSheet, View } from 'react-native';
+import { router, type Href } from 'expo-router';
+import { useMemo, useState } from 'react';
+import {
+  FlatList,
+  Pressable,
+  RefreshControl,
+  StyleSheet,
+  View,
+} from 'react-native';
 
-import { StateView } from '@/components/feedback/screen-states';
+import { LoadingView, StateView } from '@/components/feedback/screen-states';
 import { RequirePermission } from '@/components/guards/require-permission';
 import { ScreenHeader } from '@/components/layout/screen-header';
+import {
+  OverallStatusBadge,
+  ProductionStatusBadge,
+} from '@/components/shared/status-badge';
+import { ThemedText } from '@/components/themed-text';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { Spacing } from '@/constants/theme';
+import { useSession } from '@/features/auth/session';
+import { CompleteButton } from '@/features/orders/components/complete-button';
+import { useOrders } from '@/features/orders/hooks';
+import type { Order, WorkScope } from '@/features/orders/types';
+import { departmentStatus, myDepartments } from '@/features/orders/utils';
+import { errorMessage } from '@/lib/api/errors';
+import { formatDate, formatNumber, humanize } from '@/lib/utils/format';
+
+const PAGE_SIZE = 10;
+/** One permission-scoped fetch; the "mine" slice is derived from assignments. */
+const FETCH_SIZE = 100;
+
+function KpiCard({
+  label,
+  value,
+  hint,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+}) {
+  return (
+    <Card style={styles.kpi}>
+      <ThemedText type="small" themeColor="textSecondary" style={styles.kpiLabel}>
+        {label.toUpperCase()}
+      </ThemedText>
+      <ThemedText style={styles.kpiValue}>{value}</ThemedText>
+      {hint ? (
+        <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
+          {hint}
+        </ThemedText>
+      ) : null}
+    </Card>
+  );
+}
+
+function ScopeChip({
+  label,
+  active,
+  onPress,
+}: {
+  label: string;
+  active: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+      accessibilityLabel={`Show ${label.toLowerCase()} work`}
+      style={[styles.scopeChip, active && styles.scopeChipActive]}
+    >
+      <ThemedText type="small" themeColor={active ? 'text' : 'textSecondary'}>
+        {label}
+      </ThemedText>
+    </Pressable>
+  );
+}
+
+/** One assigned order with a completion control per department owned by the user. */
+function AssignmentCard({ order, userId }: { order: Order; userId: string }) {
+  const departments = myDepartments(order, userId);
+
+  return (
+    <Card style={styles.card}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Open order ${order.order_number}`}
+        onPress={() => router.push(`/orders/${order.id}` as Href)}
+        style={({ pressed }) => (pressed ? styles.pressed : undefined)}
+      >
+        <View style={styles.cardHeader}>
+          <View style={styles.cardTitles}>
+            <ThemedText type="smallBold" numberOfLines={1}>
+              {order.order_number}
+            </ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              Updated {formatDate(order.updated_at)}
+            </ThemedText>
+          </View>
+          <OverallStatusBadge status={order.overall_status} />
+        </View>
+      </Pressable>
+
+      {departments.map((department) => (
+        <View key={department} style={styles.departmentRow}>
+          <View style={styles.departmentInfo}>
+            <ThemedText type="small" themeColor="textSecondary">
+              {humanize(department)}
+            </ThemedText>
+            <ProductionStatusBadge status={departmentStatus(order, department)} />
+          </View>
+          <CompleteButton order={order} department={department} />
+        </View>
+      ))}
+    </Card>
+  );
+}
 
 /**
- * My work tab — assigned-order queue with status updates.
- * Placeholder until Phase 3 wires the orders API.
+ * The queue itself.
+ *
+ * Split from the query states so no hook is called conditionally: this
+ * component only ever renders once the order list has loaded.
+ */
+function MyWorkQueue({
+  orders,
+  totalCount,
+  userId,
+  refreshing,
+  onRefresh,
+}: {
+  orders: Order[];
+  totalCount: number;
+  userId: string;
+  refreshing: boolean;
+  onRefresh: () => void;
+}) {
+  const [scope, setScope] = useState<WorkScope>('active');
+  const [page, setPage] = useState(1);
+
+  const mine = useMemo(
+    () => orders.filter((order) => myDepartments(order, userId).length > 0),
+    [orders, userId],
+  );
+  const filtered = useMemo(
+    () =>
+      scope === 'active'
+        ? mine.filter((order) => order.overall_status !== 'COMPLETED')
+        : mine,
+    [mine, scope],
+  );
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const visible = filtered.slice(
+    (currentPage - 1) * PAGE_SIZE,
+    currentPage * PAGE_SIZE,
+  );
+
+  const pending = filtered.filter((order) =>
+    myDepartments(order, userId).some(
+      (department) => departmentStatus(order, department) === 'PENDING',
+    ),
+  ).length;
+
+  const departmentLabels = Array.from(
+    new Set(mine.flatMap((order) => myDepartments(order, userId))),
+  ).map((department) => humanize(department));
+
+  return (
+    <FlatList
+      data={visible}
+      keyExtractor={(order) => order.id}
+      renderItem={({ item }) => <AssignmentCard order={item} userId={userId} />}
+      contentContainerStyle={styles.listContent}
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+      }
+      ListHeaderComponent={
+        <View style={styles.header}>
+          <View style={styles.grid}>
+            <View style={styles.gridItem}>
+              <KpiCard label="Assigned to you" value={formatNumber(mine.length)} />
+            </View>
+            <View style={styles.gridItem}>
+              <KpiCard
+                label="Awaiting action"
+                value={formatNumber(pending)}
+                hint="Orders with a department still pending"
+              />
+            </View>
+            <View style={styles.gridItemWide}>
+              <KpiCard
+                label="Departments"
+                value={departmentLabels.join(' · ') || '—'}
+                hint="Derived from your current order assignments"
+              />
+            </View>
+          </View>
+
+          <View style={styles.scopeRow}>
+            <ScopeChip
+              label="Active"
+              active={scope === 'active'}
+              onPress={() => {
+                setScope('active');
+                setPage(1);
+              }}
+            />
+            <ScopeChip
+              label="All"
+              active={scope === 'all'}
+              onPress={() => {
+                setScope('all');
+                setPage(1);
+              }}
+            />
+          </View>
+        </View>
+      }
+      ListEmptyComponent={
+        <View style={styles.empty}>
+          <StateView
+            title={
+              scope === 'active' ? 'Nothing waiting for you' : 'No assignments'
+            }
+            description={
+              scope === 'active'
+                ? 'All of your assigned department work is completed.'
+                : 'You have not been assigned to any order yet.'
+            }
+          />
+        </View>
+      }
+      ListFooterComponent={
+        <View style={styles.footer}>
+          {filtered.length > 0 ? (
+            <View style={styles.pagination}>
+              <Button
+                label="Previous"
+                variant="secondary"
+                disabled={currentPage <= 1}
+                onPress={() => setPage(Math.max(1, currentPage - 1))}
+                style={styles.pageButton}
+              />
+              <ThemedText type="small" themeColor="textSecondary">
+                Page {currentPage} of {totalPages}
+              </ThemedText>
+              <Button
+                label="Next"
+                variant="secondary"
+                disabled={currentPage >= totalPages}
+                onPress={() => setPage(currentPage + 1)}
+                style={styles.pageButton}
+              />
+            </View>
+          ) : null}
+
+          {totalCount > orders.length ? (
+            <View style={styles.alert}>
+              <ThemedText type="small" style={styles.alertText}>
+                This view shows the {orders.length} most recently updated orders
+                among the {totalCount} you may access. Use the orders tab for the
+                complete, filterable history.
+              </ThemedText>
+            </View>
+          ) : null}
+        </View>
+      }
+    />
+  );
+}
+
+function MyWork() {
+  const { user } = useSession();
+  const [refreshing, setRefreshing] = useState(false);
+
+  const params = useMemo(
+    () => ({ page_size: FETCH_SIZE, ordering: '-updated_at' }),
+    [],
+  );
+  const query = useOrders(params);
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await query.refetch();
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  return (
+    <View style={styles.screen}>
+      <ScreenHeader
+        title="My work"
+        subtitle="Assigned to you"
+        right={
+          <Pressable
+            onPress={() => void query.refetch()}
+            disabled={query.isFetching}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Refresh my work"
+          >
+            <ThemedText type="small" style={styles.refresh}>
+              {query.isFetching ? 'Refreshing…' : 'Refresh'}
+            </ThemedText>
+          </Pressable>
+        }
+      />
+
+      {query.isPending ? (
+        <LoadingView label="Loading your work…" />
+      ) : query.isError ? (
+        <StateView
+          title="Could not load your assignments"
+          description={errorMessage(query.error)}
+        >
+          <Button
+            label="Retry"
+            variant="secondary"
+            onPress={() => void query.refetch()}
+            style={styles.retry}
+          />
+        </StateView>
+      ) : !user ? (
+        <StateView
+          title="Your identity is unavailable"
+          description="Sign in again to load your assignments."
+        />
+      ) : (
+        <MyWorkQueue
+          orders={query.data.results}
+          totalCount={query.data.count}
+          userId={user.id}
+          refreshing={refreshing}
+          onRefresh={() => void onRefresh()}
+        />
+      )}
+    </View>
+  );
+}
+
+/**
+ * My work tab — the queue of orders assigned to the signed-in employee.
+ *
+ * The list is fetched once per permission scope and the "mine" slice is derived
+ * from the current assignee pointers, exactly like the web page: an employee's
+ * `orders.view_order` scope may return more orders than they are assigned to.
+ * Completion credits and the overall status are decided by the backend.
  */
 export default function ProductionTabScreen() {
   return (
     <RequirePermission permissions={['production.update_status']}>
-      <View style={styles.screen}>
-        <ScreenHeader title="My work" subtitle="Assigned to you" />
-        <StateView
-          title="Your queue is coming"
-          description="The assigned-order queue with one-tap status updates arrives in Phase 3."
-        />
-      </View>
+      <MyWork />
     </RequirePermission>
   );
 }
@@ -26,6 +364,119 @@ export default function ProductionTabScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    paddingTop: Spacing.two,
+  },
+  refresh: {
+    color: '#3C87F7',
+    fontWeight: '600',
+  },
+  listContent: {
+    flexGrow: 1,
+    padding: Spacing.three,
+    gap: Spacing.two,
+    paddingBottom: Spacing.six,
+  },
+  header: {
+    gap: Spacing.three,
+    paddingBottom: Spacing.two,
+  },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    gap: Spacing.two,
+  },
+  gridItem: {
+    width: '48.5%',
+  },
+  gridItemWide: {
+    width: '100%',
+  },
+  kpi: {
+    padding: Spacing.three,
+    gap: Spacing.one,
+    minHeight: 96,
+  },
+  kpiLabel: {
+    fontSize: 11,
+    letterSpacing: 0.5,
+  },
+  kpiValue: {
+    fontSize: 22,
+    lineHeight: 28,
+    fontWeight: '700',
+  },
+  scopeRow: {
+    flexDirection: 'row',
+    gap: Spacing.two,
+  },
+  scopeChip: {
+    paddingHorizontal: Spacing.four,
+    paddingVertical: Spacing.one,
+    borderRadius: Spacing.four,
+    backgroundColor: 'rgba(128,128,128,0.16)',
+  },
+  scopeChipActive: {
+    backgroundColor: 'rgba(60,135,247,0.22)',
+  },
+  card: {
+    padding: Spacing.three,
+    gap: Spacing.two,
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: Spacing.two,
+  },
+  cardTitles: {
+    flex: 1,
+    gap: 2,
+  },
+  departmentRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.three,
+    borderRadius: Spacing.two,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(128,128,128,0.35)',
+    padding: Spacing.three,
+  },
+  departmentInfo: {
+    gap: Spacing.one,
+  },
+  empty: {
+    flex: 1,
+    minHeight: 220,
+  },
+  footer: {
+    gap: Spacing.three,
+    paddingTop: Spacing.three,
+  },
+  pagination: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.two,
+  },
+  pageButton: {
+    minWidth: 104,
+  },
+  alert: {
+    backgroundColor: 'rgba(217, 119, 6, 0.12)',
+    borderColor: '#D97706',
+    borderWidth: 1,
+    borderRadius: Spacing.two,
+    padding: Spacing.three,
+  },
+  alertText: {
+    color: '#92400E',
+  },
+  retry: {
+    marginTop: Spacing.two,
+    minWidth: 160,
+  },
+  pressed: {
+    opacity: 0.85,
   },
 });

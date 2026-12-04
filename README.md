@@ -11,8 +11,8 @@ web frontend in [`../pms/frontend`](../pms/frontend).
 | 0 | Project foundation: deps, env config, folder structure | ✅ Done |
 | 1 | API client (SecureStore + JWT refresh) & authentication | ✅ Done |
 | 2 | App shell: NativeTabs, sidebar drawer, dashboards | ✅ Done |
-| 3 | Orders read + My Work status updates | ⏳ Next |
-| 4+ | Order creation, bulk actions, employees, targets, reports, admin | ⏳ |
+| 3 | Orders read (list, search, filters, detail) + My Work status updates | ✅ Done |
+| 4+ | Order creation, bulk actions, employees, targets, admin | ⏳ Next |
 
 ## Requirements
 
@@ -78,9 +78,10 @@ src/
 │   ├── (tabs)/              # Signed-in shell (RequireAuth)
 │   │   ├── _layout.tsx      # Permission-filtered NativeTabs + Sidebar
 │   │   ├── index.tsx        # Dashboard (reports | personal variant)
-│   │   ├── production.tsx   # My work   (Phase 3)
-│   │   ├── orders.tsx       # Orders    (Phase 3)
-│   │   └── reports.tsx      # Reports   (Phase 4)
+│   │   ├── production.tsx   # My work queue (per-department completion)
+│   │   ├── orders.tsx       # Orders list (search, filters, pagination)
+│   │   └── reports.tsx      # Reports
+│   ├── orders/[id].tsx      # Order detail (pushed from Orders / My work)
 │   ├── login.tsx            # Sign in (RHF + zod, 429 lockout countdown)
 │   ├── forgot-password.tsx  reset-password.tsx
 │   ├── verify-email.tsx     accept-invitation.tsx
@@ -89,12 +90,13 @@ src/
 ├── features/
 │   ├── auth/                # authApi, SessionContext (can/canAny/hasScope), schemas
 │   ├── dashboard/           # permission-aware dashboard (reports | personal)
+│   ├── orders/              # ordersApi, hooks, types, CompleteButton
 │   └── reports/             # reportsApi + TanStack Query hooks
 ├── components/
 │   ├── ui/                  # Button, TextField, Card
 │   ├── layout/              # ScreenHeader, Sidebar (slide-over drawer)
 │   ├── guards/              # RequireAuth, RequirePermission
-│   ├── shared/              # status badges
+│   ├── shared/              # status badges, AuthenticatedImage
 │   └── feedback/            # LoadingView/StateView, FormError
 ├── store/                   # useUiStore — sidebar open state (Zustand, UI only)
 ├── hooks/                   # useTheme, useColorScheme, useAccess
@@ -117,6 +119,16 @@ src/
   later phase render dimmed with a "Soon" tag instead of a dead link.
 - Hiding navigation is a usability affordance only — the backend re-checks every
   request and answers 403 regardless of what the client renders.
+
+## Order images
+
+Order images are served by permission-checked API endpoints, never public
+`/media/` paths, so a plain `<Image source={{ uri }} />` cannot render them — it
+would send no bearer token. `AuthenticatedImage` downloads the bytes with the
+client's token into the FileSystem cache (`fetchAuthenticatedImage`) and renders
+the resulting local file URI; concurrent mounts of one image share a single
+download, and the URL is versioned with the order's `updated_at` to bust the
+cache when the generated card changes.
 
 ## Commands
 
