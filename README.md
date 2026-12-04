@@ -25,10 +25,13 @@ web frontend in [`../pms/frontend`](../pms/frontend).
 ```bash
 npm install
 
-# Point the app at your backend (must be an ABSOLUTE URL on native):
-#   physical device:    edit .env.development → http://<your-LAN-IP>:8000/api/v1
-#   Android emulator:   http://10.0.2.2:8000/api/v1
-#   iOS simulator:      http://localhost:8000/api/v1
+# The Django dev server must be reachable from the phone:
+python manage.py runserver 0.0.0.0:8000
+
+# In development the app derives the API host from the Expo dev server it was
+# loaded from, so a changed LAN IP needs no .env edit — only the port is
+# configurable (EXPO_PUBLIC_API_PORT, default 8000). A non-LAN value in
+# EXPO_PUBLIC_API_BASE_URL (a real domain) is always respected.
 
 npx expo start          # dev server; press a / i / w for Android / iOS / web
 ```
@@ -36,6 +39,22 @@ npx expo start          # dev server; press a / i / w for Android / iOS / web
 > **Note:** `expo-secure-store` has limited functionality in Expo Go. Use a
 > development build (`npx expo run:android` / `npx expo run:ios`) once Phase 1
 > lands.
+
+## Development build (recommended over Expo Go)
+
+`expo-dev-client` is installed and `eas.json` has a `development` profile
+(dev client, internal distribution, Android APK).
+
+```bash
+npx eas-cli@latest login                       # once
+npx eas-cli@latest build --profile development --platform android
+# or locally, with Android Studio / Xcode installed:
+npx expo run:android
+```
+
+Install the resulting APK on the phone, then run `npx expo start` and open the
+build instead of Expo Go. SecureStore then works fully, so the session survives
+an app restart.
 
 ## Environment variables
 
@@ -45,6 +64,7 @@ See `.env.example` for the full list.
 
 - `EXPO_PUBLIC_API_BASE_URL` — API root, **absolute** `http(s)://…/api/v1`
 - `EXPO_PUBLIC_APP_NAME` — display name
+- `EXPO_PUBLIC_API_PORT` — dev API port used by host auto-detection (default 8000)
 
 Never put secrets in `EXPO_PUBLIC_*` variables — they ship in the JS bundle.
 Machine-specific overrides go in `.env.<mode>.local` (gitignored).
