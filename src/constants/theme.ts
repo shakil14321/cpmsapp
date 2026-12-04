@@ -26,6 +26,22 @@ export const Colors = {
 
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
 
+/**
+ * Accent colors used to highlight a single element (an icon, a number, a button).
+ * `tint` is a low opacity wash that works on top of both light and dark surfaces,
+ * `color` is the readable foreground color that goes with it.
+ */
+export type Accent = {
+  tint: string;
+  color: string;
+};
+
+export const Accents = {
+  blue: { tint: 'rgba(60, 135, 247, 0.16)', color: '#3C87F7' },
+  purple: { tint: 'rgba(155, 81, 224, 0.16)', color: '#9B51E0' },
+  amber: { tint: 'rgba(245, 158, 11, 0.18)', color: '#D97706' },
+} as const satisfies Record<string, Accent>;
+
 export const Fonts = Platform.select({
   ios: {
     /** iOS `UIFontDescriptorSystemDesignDefault` */

@@ -1,98 +1,111 @@
-import * as Device from 'expo-device';
-import { Platform, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useState } from 'react';
+import { Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AnimatedIcon } from '@/components/animated-icon';
-import { HintRow } from '@/components/hint-row';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { CounterCard } from '@/components/home/counter-card';
+import { FeatureCard, type FeatureCardProps } from '@/components/home/feature-card';
+import { HomeHeader } from '@/components/home/home-header';
+import { Accents, BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 
-function getDevMenuHint() {
-  if (Platform.OS === 'web') {
-    return <ThemedText type="small">use browser devtools</ThemedText>;
-  }
-  if (Device.isDevice) {
-    return (
-      <ThemedText type="small">
-        shake device or press <ThemedText type="code">m</ThemedText> in terminal
-      </ThemedText>
-    );
-  }
-  const shortcut = Platform.OS === 'android' ? 'cmd+m (or ctrl+m)' : 'cmd+d';
-  return (
-    <ThemedText type="small">
-      press <ThemedText type="code">{shortcut}</ThemedText>
-    </ThemedText>
-  );
-}
+type FeatureItem = Omit<FeatureCardProps, 'style'>;
+
+const FEATURES: FeatureItem[] = [
+  {
+    icon: { ios: 'bolt.fill', android: 'bolt', web: 'bolt' },
+    title: 'Lightning fast',
+    description: 'Snappy interactions and instant feedback every time you tap.',
+    accent: Accents.blue,
+  },
+  {
+    icon: { ios: 'paintbrush.fill', android: 'palette', web: 'palette' },
+    title: 'Polished design',
+    description: 'Rounded corners, balanced spacing and a clean modern type scale.',
+    accent: Accents.purple,
+  },
+  {
+    icon: { ios: 'macbook.and.iphone', android: 'devices', web: 'devices' },
+    title: 'Built for both platforms',
+    description: 'One codebase that feels native on Android and on iOS.',
+    accent: Accents.amber,
+  },
+];
 
 export default function HomeScreen() {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const [count, setCount] = useState(0);
+
+  // Responsive layout: one column on phones, two on small tablets, three on wide screens.
+  const horizontalPadding = width >= 768 ? Spacing.five : Spacing.four;
+  const columns = width >= 900 ? 3 : width >= 600 ? 2 : 1;
+  const contentWidth = Math.min(width - horizontalPadding * 2, MaxContentWidth);
+  const cardWidth = Math.floor((contentWidth - Spacing.three * (columns - 1)) / columns);
+
+  const contentInsets = { ...insets, bottom: insets.bottom + BottomTabInset + Spacing.three };
+  const platformContentStyle = Platform.select({
+    ios: {
+      // `contentInset` below already clears the status bar, this adds visual breathing room.
+      paddingTop: Spacing.four,
+    },
+    android: {
+      paddingTop: insets.top + Spacing.three,
+      paddingBottom: contentInsets.bottom,
+      paddingLeft: insets.left,
+      paddingRight: insets.right,
+    },
+    web: { paddingTop: Spacing.six + Spacing.four, paddingBottom: Spacing.four },
+    default: {},
+  });
+
   return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedView style={styles.heroSection}>
-          <AnimatedIcon />
-          <ThemedText type="title" style={styles.title}>
-            Welcome to&nbsp;Expo
-          </ThemedText>
-        </ThemedView>
+    <ScrollView
+      style={[styles.scrollView, { backgroundColor: theme.background }]}
+      contentInset={contentInsets}
+      contentContainerStyle={[styles.contentContainer, platformContentStyle, { paddingHorizontal: horizontalPadding }]}
+      showsVerticalScrollIndicator={false}>
+      <View style={styles.container}>
+        <HomeHeader
+          greeting="Welcome back 👋"
+          message="Explore what this app can do, then tap the Test Button to watch the counter react."
+        />
 
-        <ThemedText type="code" style={styles.code}>
-          get started
-        </ThemedText>
+        <View style={styles.grid}>
+          {FEATURES.map((feature) => (
+            <FeatureCard key={feature.title} {...feature} style={[styles.gridItem, { flexBasis: cardWidth }]} />
+          ))}
+        </View>
 
-        <ThemedView type="backgroundElement" style={styles.stepContainer}>
-          <HintRow
-            title="Try editing"
-            hint={<ThemedText type="code">src/app/index.tsx</ThemedText>}
-          />
-          <HintRow title="Dev tools" hint={getDevMenuHint()} />
-          <HintRow
-            title="Fresh start"
-            hint={<ThemedText type="code">npm run reset-project</ThemedText>}
-          />
-        </ThemedView>
-
-        {Platform.OS === 'web' && <WebBadge />}
-      </SafeAreaView>
-    </ThemedView>
+        <CounterCard
+          count={count}
+          accent={Accents.blue}
+          onIncrement={() => setCount((value) => value + 1)}
+        />
+      </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
+  scrollView: {
+    flex: 1,
+  },
+  contentContainer: {
+    alignItems: 'center',
+    paddingBottom: Spacing.four,
+  },
   container: {
-    flex: 1,
-    justifyContent: 'center',
-    flexDirection: 'row',
-  },
-  safeArea: {
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.three,
+    width: '100%',
     maxWidth: MaxContentWidth,
+    gap: Spacing.five,
   },
-  heroSection: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    flex: 1,
-    paddingHorizontal: Spacing.four,
-    gap: Spacing.four,
-  },
-  title: {
-    textAlign: 'center',
-  },
-  code: {
-    textTransform: 'uppercase',
-  },
-  stepContainer: {
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: Spacing.three,
-    alignSelf: 'stretch',
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.four,
-    borderRadius: Spacing.four,
+  },
+  gridItem: {
+    flexGrow: 1,
   },
 });
