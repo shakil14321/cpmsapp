@@ -81,3 +81,65 @@ export interface StatusUpdateInput {
 
 /** Client-side scope toggle for the My Work queue. */
 export type WorkScope = 'active' | 'all';
+
+/**
+ * Creation modes exposed by the backend.
+ *
+ * - `single`   → `POST /orders/`         one image, one order
+ * - `separate` → `POST /orders/batch/`   one order per image, grouped by one Task
+ * - `combined` → `POST /orders/combined/` several images, one order
+ */
+export type CreationMode = 'single' | 'separate' | 'combined';
+
+/**
+ * A picked image ready for multipart upload.
+ *
+ * React Native's FormData accepts this shape for a file part; TypeScript's DOM
+ * `FormData` types only describe `Blob`, so the append is cast at the call site.
+ */
+export interface UploadFile {
+  /** Local `file://` URI from the image picker. */
+  uri: string;
+  name: string;
+  type: string;
+}
+
+export interface OrderCreateInput {
+  order_number: string;
+  original_image: UploadFile;
+  cutting_man: string;
+  operator: string;
+}
+
+/** POST /orders/batch/ — several independent orders under one Task. */
+export interface BatchOrderCreateInput {
+  /** `order_numbers[i]` belongs to `images[i]`; same length, same order. */
+  order_numbers: string[];
+  images: UploadFile[];
+  cutting_man: string;
+  operator: string;
+}
+
+/** POST /orders/combined/ — several images as ONE order. */
+export interface CombinedOrderCreateInput {
+  order_number: string;
+  images: UploadFile[];
+  cutting_man: string;
+  operator: string;
+}
+
+/** One item the backend could not create; the rest of the batch still commits. */
+export interface BatchOrderFailure {
+  /** Position in the submitted `order_numbers` / `images` arrays. */
+  index: number;
+  order_number: string;
+  detail: string;
+}
+
+/** `apps.orders.serializers.BatchOrderCreateResultSerializer`. */
+export interface BatchOrderCreateResult {
+  /** The single Task grouping this submission, or null when nothing succeeded. */
+  task: { id: string; task_number: string } | null;
+  orders: Order[];
+  failures: BatchOrderFailure[];
+}

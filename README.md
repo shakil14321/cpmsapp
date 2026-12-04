@@ -12,7 +12,8 @@ web frontend in [`../pms/frontend`](../pms/frontend).
 | 1 | API client (SecureStore + JWT refresh) & authentication | ✅ Done |
 | 2 | App shell: NativeTabs, sidebar drawer, dashboards | ✅ Done |
 | 3 | Orders read (list, search, filters, detail) + My Work status updates | ✅ Done |
-| 4+ | Order creation, bulk actions, employees, targets, admin | ⏳ Next |
+| 4 | Order creation — single, separate (batch) and combined modes | ✅ Done |
+| 5+ | Bulk actions, employees, targets, admin | ⏳ Next |
 
 ## Requirements
 
@@ -82,6 +83,7 @@ src/
 │   │   ├── orders.tsx       # Orders list (search, filters, pagination)
 │   │   └── reports.tsx      # Reports
 │   ├── orders/[id].tsx      # Order detail (pushed from Orders / My work)
+│   ├── orders/new.tsx       # Order creation (single / separate / combined)
 │   ├── login.tsx            # Sign in (RHF + zod, 429 lockout countdown)
 │   ├── forgot-password.tsx  reset-password.tsx
 │   ├── verify-email.tsx     accept-invitation.tsx
@@ -90,7 +92,8 @@ src/
 ├── features/
 │   ├── auth/                # authApi, SessionContext (can/canAny/hasScope), schemas
 │   ├── dashboard/           # permission-aware dashboard (reports | personal)
-│   ├── orders/              # ordersApi, hooks, types, CompleteButton
+│   ├── employees/           # employee list (assignee options for new orders)
+│   ├── orders/              # ordersApi, hooks, types, batch helpers, CompleteButton
 │   └── reports/             # reportsApi + TanStack Query hooks
 ├── components/
 │   ├── ui/                  # Button, TextField, Card
@@ -129,6 +132,27 @@ client's token into the FileSystem cache (`fetchAuthenticatedImage`) and renders
 the resulting local file URI; concurrent mounts of one image share a single
 download, and the URL is versioned with the order's `updated_at` to bust the
 cache when the generated card changes.
+
+## Order creation
+
+`/orders/new` mirrors the backend's three creation endpoints and is reachable
+from the Orders tab when the account holds `orders.create_order`:
+
+| Mode | Endpoint | Result |
+|---|---|---|
+| Single | `POST /orders/` | One image → one order |
+| Separate | `POST /orders/batch/` | One order per image, all grouped under one Task |
+| Combined | `POST /orders/combined/` | Several images → one order |
+
+The order number, department statuses, overall status and generated card are all
+produced server-side. In Separate mode the entered number is the base and later
+rows get a numeric suffix (`ORD-1-2`, …), each of which stays inside the backend's
+pattern and length limits. Per-item failures are reported without discarding the
+orders that succeeded.
+
+Assignees are picked from the employee list, which needs
+`employees.view_employee` — creating an order does not imply that permission, so
+the form explains the block instead of offering an unusable picker.
 
 ## Commands
 

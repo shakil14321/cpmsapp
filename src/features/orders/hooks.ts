@@ -9,7 +9,14 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 
 import { ordersApi } from './api';
-import type { Order, OrderListParams, StatusUpdateInput } from './types';
+import type {
+  BatchOrderCreateInput,
+  CombinedOrderCreateInput,
+  Order,
+  OrderCreateInput,
+  OrderListParams,
+  StatusUpdateInput,
+} from './types';
 
 export const orderKeys = {
   all: ['orders'] as const,
@@ -63,8 +70,35 @@ export function useUpdateOrderStatus(id: string) {
   });
 }
 
-/** Delays a rapidly changing value (search input) before it hits the API. */
-export function useDebouncedValue<T>(value: T, delay = 350): T {
+/** Single-image create: one order, its own Task. */
+export function useCreateOrder() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: OrderCreateInput) => ordersApi.create(input),
+    onSuccess: (order: Order) => invalidateOrderViews(queryClient, order.id),
+  });
+}
+
+/** Separate mode: one request, one Task, one independent order per image. */
+export function useCreateBatchOrders() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: BatchOrderCreateInput) => ordersApi.createBatch(input),
+    onSuccess: () => invalidateOrderViews(queryClient),
+  });
+}
+
+/** Combined mode: several images as one order. */
+export function useCreateCombinedOrder() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CombinedOrderCreateInput) =>
+      ordersApi.createCombined(input),
+    onSuccess: (order: Order) => invalidateOrderViews(queryClient, order.id),
+  });
+}
+
+/** Delays a rapidly changing value (search input) before it hits the API. */export function useDebouncedValue<T>(value: T, delay = 350): T {
   const [debounced, setDebounced] = useState(value);
   useEffect(() => {
     const timer = setTimeout(() => setDebounced(value), delay);

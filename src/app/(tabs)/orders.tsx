@@ -22,6 +22,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { TextField } from '@/components/ui/text-field';
 import { Spacing } from '@/constants/theme';
+import { useSession } from '@/features/auth/session';
 import { useDebouncedValue, useOrders } from '@/features/orders/hooks';
 import type { Order, OrderListParams } from '@/features/orders/types';
 import { useTheme } from '@/hooks/use-theme';
@@ -118,6 +119,7 @@ function OrderRow({ order }: { order: Order }) {
 }
 
 function OrdersList() {
+  const { can } = useSession();
   const [search, setSearch] = useState('');
   const [overallStatus, setOverallStatus] = useState<OverallStatus | undefined>(
     undefined,
@@ -165,17 +167,31 @@ function OrdersList() {
             : 'Loading…'
         }
         right={
-          <Pressable
-            onPress={() => void query.refetch()}
-            disabled={query.isFetching}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel="Refresh orders"
-          >
-            <ThemedText type="small" style={styles.refresh}>
-              {query.isFetching ? 'Refreshing…' : 'Refresh'}
-            </ThemedText>
-          </Pressable>
+          <>
+            <Pressable
+              onPress={() => void query.refetch()}
+              disabled={query.isFetching}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Refresh orders"
+            >
+              <ThemedText type="small" style={styles.refresh}>
+                {query.isFetching ? 'Refreshing…' : 'Refresh'}
+              </ThemedText>
+            </Pressable>
+            {can('orders.create_order') ? (
+              <Pressable
+                onPress={() => router.push('/orders/new' as Href)}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Create order"
+              >
+                <ThemedText type="small" style={styles.refresh}>
+                  New
+                </ThemedText>
+              </Pressable>
+            ) : null}
+          </>
         }
       />
 
