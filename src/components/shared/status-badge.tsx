@@ -45,6 +45,15 @@ export function ProductionStatusBadge({
   return <Badge label={meta.label} color={meta.color} tint={meta.tint} />;
 }
 
+/** Pill for an account's active / inactive state. */
+export function ActiveBadge({ active }: { active: boolean }) {
+  return active ? (
+    <Badge label="Active" color="#16A34A" tint="rgba(22, 163, 74, 0.14)" />
+  ) : (
+    <Badge label="Inactive" color="#60646C" tint="rgba(128, 128, 128, 0.14)" />
+  );
+}
+
 const styles = StyleSheet.create({
   badge: {
     paddingHorizontal: Spacing.two,

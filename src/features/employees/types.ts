@@ -19,3 +19,14 @@ export interface Employee {
   is_active: boolean;
   date_joined: string;
 }
+
+/**
+ * Deactivation response.
+ *
+ * The backend adds `active_orders` (and an explanatory `detail`) when the
+ * employee still holds current order assignments that must be reassigned.
+ */
+export interface EmployeeDeactivationResult extends Employee {
+  active_orders?: number;
+  detail?: string;
+}

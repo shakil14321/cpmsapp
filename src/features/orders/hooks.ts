@@ -6,7 +6,6 @@
  * the My Work queue, tasks, reports and targets.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
 
 import { ordersApi } from './api';
 import type {
@@ -98,11 +97,4 @@ export function useCreateCombinedOrder() {
   });
 }
 
-/** Delays a rapidly changing value (search input) before it hits the API. */export function useDebouncedValue<T>(value: T, delay = 350): T {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), delay);
-    return () => clearTimeout(timer);
-  }, [value, delay]);
-  return debounced;
-}
+

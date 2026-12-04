@@ -13,7 +13,8 @@ web frontend in [`../pms/frontend`](../pms/frontend).
 | 2 | App shell: NativeTabs, sidebar drawer, dashboards | ✅ Done |
 | 3 | Orders read (list, search, filters, detail) + My Work status updates | ✅ Done |
 | 4 | Order creation — single, separate (batch) and combined modes | ✅ Done |
-| 5+ | Bulk actions, employees, targets, admin | ⏳ Next |
+| 5 | Employee directory + deactivate / reactivate lifecycle | ✅ Done |
+| 6+ | Bulk actions, targets, RBAC workspace, admin | ⏳ Next |
 
 ## Requirements
 
@@ -84,6 +85,8 @@ src/
 │   │   └── reports.tsx      # Reports
 │   ├── orders/[id].tsx      # Order detail (pushed from Orders / My work)
 │   ├── orders/new.tsx       # Order creation (single / separate / combined)
+│   ├── employees/index.tsx  # Employee directory (search, sort, pagination)
+│   ├── employees/[id].tsx   # Employee detail + account lifecycle
 │   ├── login.tsx            # Sign in (RHF + zod, 429 lockout countdown)
 │   ├── forgot-password.tsx  reset-password.tsx
 │   ├── verify-email.tsx     accept-invitation.tsx
@@ -92,7 +95,7 @@ src/
 ├── features/
 │   ├── auth/                # authApi, SessionContext (can/canAny/hasScope), schemas
 │   ├── dashboard/           # permission-aware dashboard (reports | personal)
-│   ├── employees/           # employee list (assignee options for new orders)
+│   ├── employees/           # directory, lifecycle, assignee options
 │   ├── orders/              # ordersApi, hooks, types, batch helpers, CompleteButton
 │   └── reports/             # reportsApi + TanStack Query hooks
 ├── components/
@@ -102,7 +105,7 @@ src/
 │   ├── shared/              # status badges, AuthenticatedImage
 │   └── feedback/            # LoadingView/StateView, FormError
 ├── store/                   # useUiStore — sidebar open state (Zustand, UI only)
-├── hooks/                   # useTheme, useColorScheme, useAccess
+├── hooks/                   # useTheme, useColorScheme, useAccess, useDebouncedValue
 ├── constants/               # theme, navigation model, status colours
 ├── lib/
 │   ├── api/                 # config, tokens (SecureStore), client (Axios +
@@ -153,6 +156,20 @@ orders that succeeded.
 Assignees are picked from the employee list, which needs
 `employees.view_employee` — creating an order does not imply that permission, so
 the form explains the block instead of offering an unusable picker.
+
+## Employees
+
+`/employees` (directory) and `/employees/[id]` (detail) read `GET /employees/`,
+scoped server-side by `employees.view_employee`. Accounts are **never deleted** —
+only deactivated — so production history stays intact.
+
+Deactivating requires `employees.deactivate_employee` and is confirmed first. The
+backend revokes the account's active roles and reports any order assignments that
+now need reassigning. **Reactivation does not restore those roles**: they have to
+be granted again explicitly, which the confirmation text states.
+
+Editing profiles and assigning roles live in the RBAC workspace (a later phase),
+exactly as on the web, where the employee screens link out to it.
 
 ## Commands
 

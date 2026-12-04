@@ -62,7 +62,7 @@ export const NAV_SECTIONS: NavSection[] = [
         label: 'Employees',
         to: '/employees',
         permissions: ['employees.view_employee'],
-        available: false,
+        available: true,
       },
     ],
   },

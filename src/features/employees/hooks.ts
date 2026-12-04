@@ -1,9 +1,56 @@
-import { useQuery } from '@tanstack/react-query';
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 
 import type { DepartmentCode } from '@/lib/api/types';
 
-import { employeesApi } from './api';
+import { employeesApi, type EmployeeListParams } from './api';
 import type { Employee } from './types';
+
+export const employeeKeys = {
+  all: ['employees'] as const,
+  list: (params: EmployeeListParams) => ['employees', 'list', params] as const,
+  detail: (id: string) => ['employees', 'detail', id] as const,
+};
+
+/** Employee directory page. Visibility is decided by the backend scope. */
+export function useEmployees(params: EmployeeListParams) {
+  return useQuery({
+    queryKey: employeeKeys.list(params),
+    queryFn: () => employeesApi.list(params),
+    // Keep the previous page visible while the next one loads (no flash).
+    placeholderData: (previous) => previous,
+  });
+}
+
+export function useEmployee(id: string | undefined) {
+  return useQuery({
+    queryKey: employeeKeys.detail(id ?? ''),
+    queryFn: () => employeesApi.get(id as string),
+    enabled: Boolean(id),
+  });
+}
+
+/**
+ * Deactivate or reactivate one account.
+ *
+ * Reactivation deliberately does not restore the roles the deactivation
+ * revoked, so RBAC caches are invalidated alongside the employee caches.
+ */
+export function useSetEmployeeActive(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (activate: boolean) =>
+      activate ? employeesApi.reactivate(id) : employeesApi.deactivate(id),
+    onSuccess: (employee) => {
+      queryClient.setQueryData(employeeKeys.detail(id), employee);
+      void queryClient.invalidateQueries({ queryKey: employeeKeys.all });
+      void queryClient.invalidateQueries({ queryKey: ['rbac'] });
+    },
+  });
+}
 
 /**
  * Employees eligible for a department assignment.
