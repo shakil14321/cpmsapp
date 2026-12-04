@@ -47,9 +47,12 @@ export interface EffectivePermissions {
   restrictions: Record<string, ScopeGrant>;
 }
 
+/**
+ * PATCH /auth/me/ — only `full_name` is writable. `email` is read-only in
+ * `ProfileSerializer`; changing an address is a verification workflow.
+ */
 export interface ProfileUpdateInput {
   full_name?: string;
-  email?: string;
 }
 
 export interface ChangePasswordInput {

@@ -36,8 +36,14 @@ interface SessionContextValue {
   status: SessionStatus;
   user: AuthUser | null;
   access: EffectivePermissions | null;
-  /** True when effective permissions could not be resolved (e.g. 403). */
+  /** True when the account cannot even resolve its own permissions (403). */
   accessDenied: boolean;
+  /**
+   * True when the permission snapshot failed for a non-403 reason (network,
+   * 5xx). Distinguished from `accessDenied` so the shell can offer a retry
+   * instead of spinning forever on a transient error.
+   */
+  accessError: boolean;
   isSuperuser: boolean;
   can: (permission: string) => boolean;
   canAny: (...permissions: string[]) => boolean;
@@ -83,6 +89,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = React.useState<AuthUser | null>(null);
   const [access, setAccess] = React.useState<EffectivePermissions | null>(null);
   const [accessDenied, setAccessDenied] = React.useState(false);
+  const [accessError, setAccessError] = React.useState(false);
 
   const clearSession = React.useCallback(async () => {
     await tokenStore.clear();
@@ -90,6 +97,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
     setAccess(null);
     setAccessDenied(false);
+    setAccessError(false);
     setStatus('anonymous');
     queryClient.clear();
   }, [queryClient]);
@@ -107,6 +115,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       const snapshot = await authApi.effectivePermissions(userId);
       setAccess(snapshot);
       setAccessDenied(false);
+      setAccessError(false);
     } catch (error) {
       const apiError = normalizeError(error);
       if (apiError.isUnauthorized) throw apiError;
@@ -114,6 +123,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       // session but treat every gated feature as unavailable.
       setAccess(null);
       setAccessDenied(apiError.isForbidden);
+      // Anything else (offline, 5xx) is retryable rather than a denial.
+      setAccessError(!apiError.isForbidden);
     }
   }, []);
 
@@ -192,6 +203,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       await tokenStore.clear();
       setAccess(null);
       setAccessDenied(false);
+      setAccessError(false);
       const response = await authApi.login(identifier, password);
       await tokenStore.set({
         access: response.access,
@@ -256,6 +268,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       user,
       access,
       accessDenied,
+      accessError,
       isSuperuser,
       can,
       canAny,
@@ -271,6 +284,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       user,
       access,
       accessDenied,
+      accessError,
       isSuperuser,
       can,
       canAny,

@@ -10,8 +10,8 @@ web frontend in [`../pms/frontend`](../pms/frontend).
 |---|---|---|
 | 0 | Project foundation: deps, env config, folder structure | ✅ Done |
 | 1 | API client (SecureStore + JWT refresh) & authentication | ✅ Done |
-| 2 | App shell: NativeTabs, sidebar drawer, dashboards | ⏳ Next |
-| 3 | Orders read + My Work status updates | ⏳ |
+| 2 | App shell: NativeTabs, sidebar drawer, dashboards | ✅ Done |
+| 3 | Orders read + My Work status updates | ⏳ Next |
 | 4+ | Order creation, bulk actions, employees, targets, reports, admin | ⏳ |
 
 ## Requirements
@@ -53,25 +53,50 @@ Machine-specific overrides go in `.env.<mode>.local` (gitignored).
 
 ```
 src/
-├── app/                 # Expo Router screens (routes only)
-│   ├── _layout.tsx      # Root stack + QueryClient + SessionProvider
-│   ├── index.tsx        # Session landing (→ /(tabs) in Phase 2)
-│   ├── login.tsx        # Sign in (RHF + zod, 429 lockout countdown)
+├── app/                     # Expo Router screens (routes only)
+│   ├── _layout.tsx          # Root stack + QueryClient + SessionProvider
+│   ├── (tabs)/              # Signed-in shell (RequireAuth)
+│   │   ├── _layout.tsx      # Permission-filtered NativeTabs + Sidebar
+│   │   ├── index.tsx        # Dashboard (reports | personal variant)
+│   │   ├── production.tsx   # My work   (Phase 3)
+│   │   ├── orders.tsx       # Orders    (Phase 3)
+│   │   └── reports.tsx      # Reports   (Phase 4)
+│   ├── login.tsx            # Sign in (RHF + zod, 429 lockout countdown)
 │   ├── forgot-password.tsx  reset-password.tsx
 │   ├── verify-email.tsx     accept-invitation.tsx
+│   ├── profile.tsx          # Identity, roles, profile edit, resend verify
+│   └── change-password.tsx
 ├── features/
-│   └── auth/            # authApi, SessionContext (can/canAny/hasScope), schemas
-├── lib/
-│   ├── api/             # config, tokens (SecureStore), client (Axios +
-│   │                    #   collapsed refresh), errors, shared types
-│   └── utils/           # applyApiError form mapping, …
+│   ├── auth/                # authApi, SessionContext (can/canAny/hasScope), schemas
+│   ├── dashboard/           # permission-aware dashboard (reports | personal)
+│   └── reports/             # reportsApi + TanStack Query hooks
 ├── components/
-│   ├── ui/              # Button, TextField
-│   ├── guards/          # RequireAuth, RequirePermission
-│   └── feedback/        # LoadingView/StateView, FormError
-├── hooks/               # useTheme, useColorScheme, useAccess
-└── constants/           # Colors, spacing, fonts
+│   ├── ui/                  # Button, TextField, Card
+│   ├── layout/              # ScreenHeader, Sidebar (slide-over drawer)
+│   ├── guards/              # RequireAuth, RequirePermission
+│   ├── shared/              # status badges
+│   └── feedback/            # LoadingView/StateView, FormError
+├── store/                   # useUiStore — sidebar open state (Zustand, UI only)
+├── hooks/                   # useTheme, useColorScheme, useAccess
+├── constants/               # theme, navigation model, status colours
+├── lib/
+│   ├── api/                 # config, tokens (SecureStore), client (Axios +
+│   │                        #   collapsed refresh), errors, shared types
+│   └── utils/               # applyApiError form mapping, format helpers
 ```
+
+## Navigation
+
+- **Tabs** — `NativeTabs` in `src/app/(tabs)/_layout.tsx`. Each trigger declares
+  the permission key the backend enforces and is `hidden` when the account lacks
+  it; Dashboard is always visible. The bar waits for the effective-permissions
+  snapshot before rendering, so tabs never flash in and out while loading.
+- **Sidebar** — slide-over drawer opened from any screen's hamburger, generated
+  from `src/constants/navigation.ts` (the mobile mirror of the web
+  `NAV_SECTIONS`) and filtered with `canAny`. Entries whose screens arrive in a
+  later phase render dimmed with a "Soon" tag instead of a dead link.
+- Hiding navigation is a usability affordance only — the backend re-checks every
+  request and answers 403 regardless of what the client renders.
 
 ## Commands
 

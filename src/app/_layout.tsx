@@ -28,9 +28,8 @@ const queryClient = new QueryClient({
 /**
  * Root layout.
  *
- * Phase 1: theme + query cache + session + auth stack.
- * Phase 2 replaces the index screen with the (tabs) group and adds the
- * sidebar drawer.
+ * Auth screens live on the root stack; the signed-in shell is the (tabs)
+ * group, with profile / change-password pushed on top of it.
  */
 export default function RootLayout() {
   const colorScheme = useColorScheme();
@@ -40,7 +39,7 @@ export default function RootLayout() {
       <QueryClientProvider client={queryClient}>
         <SessionProvider>
           <Stack>
-            <Stack.Screen name="index" options={{ title: 'POMS Mobile' }} />
+            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             <Stack.Screen name="login" options={{ title: 'Sign in' }} />
             <Stack.Screen
               name="forgot-password"
@@ -57,6 +56,11 @@ export default function RootLayout() {
             <Stack.Screen
               name="accept-invitation"
               options={{ title: 'Accept invitation' }}
+            />
+            <Stack.Screen name="profile" options={{ title: 'Profile' }} />
+            <Stack.Screen
+              name="change-password"
+              options={{ title: 'Change password' }}
             />
           </Stack>
         </SessionProvider>
