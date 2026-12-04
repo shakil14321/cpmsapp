@@ -9,8 +9,8 @@ web frontend in [`../pms/frontend`](../pms/frontend).
 | Phase | Scope | Status |
 |---|---|---|
 | 0 | Project foundation: deps, env config, folder structure | ✅ Done |
-| 1 | API client (SecureStore + JWT refresh) & authentication | ⏳ Next |
-| 2 | App shell: NativeTabs, sidebar drawer, dashboards | ⏳ |
+| 1 | API client (SecureStore + JWT refresh) & authentication | ✅ Done |
+| 2 | App shell: NativeTabs, sidebar drawer, dashboards | ⏳ Next |
 | 3 | Orders read + My Work status updates | ⏳ |
 | 4+ | Order creation, bulk actions, employees, targets, reports, admin | ⏳ |
 
@@ -54,19 +54,24 @@ Machine-specific overrides go in `.env.<mode>.local` (gitignored).
 ```
 src/
 ├── app/                 # Expo Router screens (routes only)
-│   ├── _layout.tsx      # Root stack + theme
-│   └── index.tsx        # Landing (session redirect in Phase 1)
+│   ├── _layout.tsx      # Root stack + QueryClient + SessionProvider
+│   ├── index.tsx        # Session landing (→ /(tabs) in Phase 2)
+│   ├── login.tsx        # Sign in (RHF + zod, 429 lockout countdown)
+│   ├── forgot-password.tsx  reset-password.tsx
+│   ├── verify-email.tsx     accept-invitation.tsx
+├── features/
+│   └── auth/            # authApi, SessionContext (can/canAny/hasScope), schemas
 ├── lib/
-│   └── api/
-│       └── config.ts    # EXPO_PUBLIC_ env parsing → config.apiBaseUrl etc.
-├── components/          # Reusable UI (themed-text, themed-view, ui/card…)
-├── constants/           # Colors, spacing, fonts
-└── hooks/               # useTheme, useColorScheme
+│   ├── api/             # config, tokens (SecureStore), client (Axios +
+│   │                    #   collapsed refresh), errors, shared types
+│   └── utils/           # applyApiError form mapping, …
+├── components/
+│   ├── ui/              # Button, TextField
+│   ├── guards/          # RequireAuth, RequirePermission
+│   └── feedback/        # LoadingView/StateView, FormError
+├── hooks/               # useTheme, useColorScheme, useAccess
+└── constants/           # Colors, spacing, fonts
 ```
-
-Feature modules (`features/auth`, `features/orders`, …), the HTTP client with
-JWT refresh interceptors, stores and the tab/sidebar navigation arrive in
-Phases 1–2.
 
 ## Commands
 

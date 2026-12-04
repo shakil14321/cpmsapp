@@ -1,44 +1,38 @@
-import { StyleSheet, View } from 'react-native';
+import { Redirect } from 'expo-router';
 
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { LoadingView, StateView } from '@/components/feedback/screen-states';
+import { Button } from '@/components/ui/button';
+import { useSession } from '@/features/auth/session';
 
 /**
- * Placeholder landing screen for Phase 0.
- * Phase 1 replaces this with a session redirect (login vs. /(tabs)).
+ * Landing screen: resolves the session and either signs the user in or shows
+ * the signed-in placeholder.
+ *
+ * Phase 2 replaces this with a redirect to `/(tabs)` (the dashboard).
  */
 export default function IndexScreen() {
+  const { status, user, logout } = useSession();
+
+  if (status === 'loading') {
+    return <LoadingView label="Restoring session…" />;
+  }
+  if (status === 'anonymous') {
+    return <Redirect href="/login" />;
+  }
+
+  const displayName = user?.full_name || user?.username || 'there';
+
   return (
-    <ThemedView style={styles.container}>
-      <View style={styles.badge}>
-        <ThemedText type="subtitle">POMS Mobile</ThemedText>
-      </View>
-      <ThemedText style={styles.center} themeColor="textSecondary">
-        Phase 0 — foundation ready.
-      </ThemedText>
-      <ThemedText style={styles.center} themeColor="textSecondary" type="small">
-        API client, authentication and navigation arrive in Phase 1.
-      </ThemedText>
-    </ThemedView>
+    <StateView
+      title={`Welcome, ${displayName}`}
+      description="Signed in successfully. The dashboard, tab bar and sidebar arrive with Phase 2."
+    >
+      <Button
+        label="Sign out"
+        variant="secondary"
+        onPress={() => void logout()}
+        style={{ marginTop: 16, minWidth: 200 }}
+      />
+    </StateView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.two,
-    padding: Spacing.four,
-  },
-  badge: {
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.two,
-    borderRadius: Spacing.five,
-    marginBottom: Spacing.two,
-  },
-  center: {
-    textAlign: 'center',
-  },
-});
