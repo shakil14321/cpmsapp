@@ -54,19 +54,30 @@ export function useAssignableRoles(enabled: boolean) {
   });
 }
 
-export function useUserRoles(userId: string, includeRevoked: boolean) {
+/**
+ * Role assignments, including revoked history on request.
+ *
+ * `enabled` keeps callers that lack `users.manage_users` from firing a request
+ * that can only answer 403; the section renders an explanation instead.
+ */
+export function useUserRoles(
+  userId: string,
+  includeRevoked: boolean,
+  enabled = true,
+) {
   return useQuery({
     queryKey: rbacKeys.userRoles(userId, includeRevoked),
     queryFn: () => userAccessApi.roles(userId, includeRevoked),
-    enabled: Boolean(userId),
+    enabled: Boolean(userId) && enabled,
   });
 }
 
-export function useUserRestrictions(userId: string) {
+/** Personal scope restrictions (`scopes.manage_user_restrictions`). */
+export function useUserRestrictions(userId: string, enabled = true) {
   return useQuery({
     queryKey: rbacKeys.userRestrictions(userId),
     queryFn: () => userAccessApi.restrictions(userId),
-    enabled: Boolean(userId),
+    enabled: Boolean(userId) && enabled,
   });
 }
 

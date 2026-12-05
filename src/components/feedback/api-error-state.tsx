@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { Spacing } from '@/constants/theme';
-import { normalizeError } from '@/lib/api/errors';
+import { errorSummary, normalizeError } from '@/lib/api/errors';
 
 /**
  * Turn a failed request into a title/description pair for inline display.
@@ -57,7 +57,8 @@ export function describeApiError(error: unknown): {
   if (apiError.status === 400) {
     return {
       title: 'Request rejected',
-      description: apiError.detail,
+      // `detail` is generic when DRF reports field errors; keep both.
+      description: errorSummary(apiError),
       retryable: false,
     };
   }

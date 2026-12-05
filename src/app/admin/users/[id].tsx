@@ -33,7 +33,7 @@ import {
   useUserRoles,
 } from '@/features/rbac/hooks';
 import type { ScopeRestriction, UserRoleAssignment } from '@/features/rbac/types';
-import { errorMessage } from '@/lib/api/errors';
+import { errorSummary } from '@/lib/api/errors';
 import { SCOPE_TYPES, type ScopeType } from '@/lib/api/types';
 import { formatDate, humanize } from '@/lib/utils/format';
 
@@ -63,13 +63,28 @@ function RoleAssignments({ userId }: { userId: string }) {
   const [includeRevoked, setIncludeRevoked] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
 
+  // Section gate: the workspace route admits either permission, so each card
+  // checks its own rather than trusting the route guard.
+  const canManageRoles = can('users.manage_users');
   // Listing roles needs its own permission: `users.manage_users` does not
   // imply `roles.view_roles`, and a picker that 403s is worse than none.
   const canViewRoles = can('roles.view_roles');
-  const assignments = useUserRoles(userId, includeRevoked);
-  const roles = useAssignableRoles(canViewRoles);
+  const assignments = useUserRoles(userId, includeRevoked, canManageRoles);
+  const roles = useAssignableRoles(canManageRoles && canViewRoles);
   const assign = useAssignRole(userId);
   const revoke = useRevokeRole(userId);
+
+  if (!canManageRoles) {
+    return (
+      <Card style={styles.card}>
+        <ThemedText type="smallBold">Role assignments</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          Viewing or changing role grants requires users.manage_users, which your
+          account does not hold.
+        </ThemedText>
+      </Card>
+    );
+  }
 
   const refreshOwnAccess = async () => {
     if (userId === user?.id) await refreshAccess();
@@ -97,7 +112,7 @@ function RoleAssignments({ userId }: { userId: string }) {
       },
       // 400 (inactive role / already assigned) and 403 (target is a superuser)
       // carry their own explanation — show it verbatim.
-      onError: (error) => Alert.alert('Could not assign role', errorMessage(error)),
+      onError: (error) => Alert.alert('Could not assign role', errorSummary(error)),
     });
   };
 
@@ -122,7 +137,7 @@ function RoleAssignments({ userId }: { userId: string }) {
               // 409 when the revoke would strip the actor's own last
               // role-management permission or strand the last manager.
               onError: (error) =>
-                Alert.alert('Could not revoke role', errorMessage(error)),
+                Alert.alert('Could not revoke role', errorSummary(error)),
             }),
         },
       ],
@@ -269,14 +284,29 @@ function RoleAssignments({ userId }: { userId: string }) {
 
 function ScopeRestrictions({ userId }: { userId: string }) {
   const { can, user, refreshAccess } = useSession();
-  const restrictions = useUserRestrictions(userId);
+  const canManageScopes = can('scopes.manage_user_restrictions');
+  const restrictions = useUserRestrictions(userId, canManageScopes);
   const canReadCatalogue = can('permissions.view_permissions');
-  const catalogue = usePermissionCatalogue(canReadCatalogue);
+  const catalogue = usePermissionCatalogue(
+    canManageScopes && canReadCatalogue,
+  );
   const setRestriction = useSetRestriction(userId);
   const removeRestriction = useRemoveRestriction(userId);
 
   const [step, setStep] = useState<'permission' | 'scope' | null>(null);
   const [permissionKey, setPermissionKey] = useState<string | null>(null);
+
+  if (!canManageScopes) {
+    return (
+      <Card style={styles.card}>
+        <ThemedText type="smallBold">Scope restrictions</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          Reading or changing personal scope restrictions requires
+          scopes.manage_user_restrictions, which your account does not hold.
+        </ThemedText>
+      </Card>
+    );
+  }
 
   const permissions = (catalogue.data ?? []).filter(
     (permission) =>
@@ -315,7 +345,7 @@ function ScopeRestrictions({ userId }: { userId: string }) {
         },
         // 400 covers an unsupported scope or a system-level permission.
         onError: (error) =>
-          Alert.alert('Could not save restriction', errorMessage(error)),
+          Alert.alert('Could not save restriction', errorSummary(error)),
       },
     );
   };
@@ -336,7 +366,7 @@ function ScopeRestrictions({ userId }: { userId: string }) {
                 Alert.alert('Restriction removed', 'The account uses its role grants again.');
               },
               onError: (error) =>
-                Alert.alert('Could not remove restriction', errorMessage(error)),
+                Alert.alert('Could not remove restriction', errorSummary(error)),
             }),
         },
       ],
@@ -596,7 +626,7 @@ function SuperuserSection({
               },
               // 409 when this is the last active superuser.
               onError: (error) =>
-                Alert.alert('Could not change superuser', errorMessage(error)),
+                Alert.alert('Could not change superuser', errorSummary(error)),
             }),
         },
       ],

@@ -194,3 +194,20 @@ function fallbackMessageForStatus(status: number): string {
 export function errorMessage(error: unknown): string {
   return normalizeError(error).detail;
 }
+
+/**
+ * `errorMessage` plus the server's field-level messages.
+ *
+ * DRF replaces `detail` with a generic sentence when it reports field errors
+ * (`{detail: "Please correct the highlighted fields.", errors: {scope: [...]}}`),
+ * so screens acting on a specific field would otherwise drop the actual reason —
+ * for example which scope a permission does not support.
+ */
+export function errorSummary(error: unknown): string {
+  const apiError = normalizeError(error);
+  const fieldMessages = Object.entries(apiError.fieldErrors).flatMap(
+    ([field, messages]) => messages.map((message) => `${field}: ${message}`),
+  );
+  if (fieldMessages.length === 0) return apiError.detail;
+  return [apiError.detail, ...fieldMessages].join(' ');
+}
