@@ -62,6 +62,10 @@ export default function RootLayout() {
             <Stack.Screen name="orders/new" options={{ title: 'New order' }} />
             <Stack.Screen name="employees/index" options={{ title: 'Employees' }} />
             <Stack.Screen name="employees/[id]" options={{ title: 'Employee' }} />
+            <Stack.Screen
+              name="admin/users/[id]"
+              options={{ title: 'User access' }}
+            />
             <Stack.Screen name="profile" options={{ title: 'Profile' }} />
             <Stack.Screen
               name="change-password"

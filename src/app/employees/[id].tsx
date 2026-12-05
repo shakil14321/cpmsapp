@@ -1,4 +1,4 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams, type Href } from 'expo-router';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 
 import { LoadingView, StateView } from '@/components/feedback/screen-states';
@@ -31,6 +31,9 @@ function EmployeeDetail({ employee }: { employee: Employee }) {
   const { can, user } = useSession();
   const mutation = useSetEmployeeActive(employee.id);
   const canChangeStatus = can('employees.deactivate_employee');
+  // Same pair of permissions the access workspace's own route guard accepts.
+  const canManageAccess =
+    can('users.manage_users') || can('scopes.manage_user_restrictions');
   // The backend refuses self-deactivation (PolicyConflict), so never offer it.
   const isSelf = user?.id === employee.id;
 
@@ -140,6 +143,14 @@ function EmployeeDetail({ employee }: { employee: Employee }) {
               : 'No active department membership'}
           </ThemedText>
         </View>
+
+        {canManageAccess ? (
+          <Button
+            label="Manage roles & access"
+            variant="secondary"
+            onPress={() => router.push(`/admin/users/${employee.id}` as Href)}
+          />
+        ) : null}
       </Card>
 
       {canChangeStatus ? (
@@ -173,8 +184,10 @@ function EmployeeDetail({ employee }: { employee: Employee }) {
  *
  * `GET /employees/{id}/` is scoped like the list (`employees.view_employee`): an
  * account outside the caller's scope answers 404, which renders as a not-found
- * state. Editing profiles and assigning roles live in the RBAC workspace (a
- * later phase); this screen covers the read view plus the account lifecycle.
+ * state. This screen covers the read view plus the account lifecycle; role
+ * assignment, scope restrictions and superuser status live in the access
+ * workspace it links to for callers holding either of those permissions.
+ * Profile editing stays on the web (it needs the role list to replace grants).
  */
 export default function EmployeeDetailsScreen() {
   return (

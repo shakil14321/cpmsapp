@@ -14,7 +14,8 @@ web frontend in [`../pms/frontend`](../pms/frontend).
 | 3 | Orders read (list, search, filters, detail) + My Work status updates | ✅ Done |
 | 4 | Order creation — single, separate (batch) and combined modes | ✅ Done |
 | 5 | Employee directory + deactivate / reactivate lifecycle | ✅ Done |
-| 6+ | Bulk actions, targets, RBAC workspace, admin | ⏳ Next |
+| 6 | RBAC access workspace (roles, restrictions, superuser, effective access) | ✅ Done |
+| 7+ | Bulk actions, targets, roles/permissions CRUD, admin | ⏳ Next |
 
 ## Requirements
 
@@ -87,6 +88,7 @@ src/
 │   ├── orders/new.tsx       # Order creation (single / separate / combined)
 │   ├── employees/index.tsx  # Employee directory (search, sort, pagination)
 │   ├── employees/[id].tsx   # Employee detail + account lifecycle
+│   ├── admin/users/[id].tsx # RBAC access workspace for one account
 │   ├── login.tsx            # Sign in (RHF + zod, 429 lockout countdown)
 │   ├── forgot-password.tsx  reset-password.tsx
 │   ├── verify-email.tsx     accept-invitation.tsx
@@ -96,6 +98,7 @@ src/
 │   ├── auth/                # authApi, SessionContext (can/canAny/hasScope), schemas
 │   ├── dashboard/           # permission-aware dashboard (reports | personal)
 │   ├── employees/           # directory, lifecycle, assignee options
+│   ├── rbac/                # roles, restrictions, superuser, effective access
 │   ├── orders/              # ordersApi, hooks, types, batch helpers, CompleteButton
 │   └── reports/             # reportsApi + TanStack Query hooks
 ├── components/
@@ -103,7 +106,7 @@ src/
 │   ├── layout/              # ScreenHeader, Sidebar (slide-over drawer)
 │   ├── guards/              # RequireAuth, RequirePermission
 │   ├── shared/              # status badges, AuthenticatedImage
-│   └── feedback/            # LoadingView/StateView, FormError
+│   └── feedback/            # LoadingView/StateView, FormError, ApiErrorState
 ├── store/                   # useUiStore — sidebar open state (Zustand, UI only)
 ├── hooks/                   # useTheme, useColorScheme, useAccess, useDebouncedValue
 ├── constants/               # theme, navigation model, status colours
@@ -168,8 +171,41 @@ backend revokes the account's active roles and reports any order assignments tha
 now need reassigning. **Reactivation does not restore those roles**: they have to
 be granted again explicitly, which the confirmation text states.
 
-Editing profiles and assigning roles live in the RBAC workspace (a later phase),
-exactly as on the web, where the employee screens link out to it.
+Role assignment, personal scope restrictions and superuser status live in the
+access workspace this screen links to. Profile editing stays on the web, where it
+replaces role grants in one form.
+
+## Access workspace (RBAC)
+
+`/admin/users/[id]` — the mobile counterpart of the web `/admin/users/:userId`,
+reached from the employee detail's "Manage roles & access" button. It is guarded
+by `users.manage_users` **or** `scopes.manage_user_restrictions`, and every
+section re-checks its own permission so a partial administrator sees only what
+they can actually do:
+
+| Section | Endpoint | Permission |
+|---|---|---|
+| Role assignments (active + revoked, assign, revoke) | `/rbac/users/{id}/roles/` | `users.manage_users` |
+| Scope restrictions | `/rbac/users/{id}/scope-restrictions/` | `scopes.manage_user_restrictions` |
+| Effective access (read-only) | `/rbac/users/{id}/effective-permissions/` | own snapshot always; others need `users.view_effective_permissions` |
+| Superuser toggle | `/rbac/users/{id}/superuser/` | `system.manage_superusers` **and** a superuser actor |
+
+Secondary permissions are handled the same way as assignee options in order
+creation: role options need `roles.view_roles` and the restriction picker needs
+`permissions.view_permissions`, so those controls explain the gap instead of
+rendering a picker that would 403. Mutations refresh the session snapshot when
+the edited account is your own, so the UI re-gates immediately.
+
+Failures are rendered per section and never collapsed into one message: 403
+(permission denied) and 404 both stay distinct, and an unknown target user — which
+the backend answers with 400 `{"user": "User not found."}` rather than 404 — gets
+its own "User not found" state.
+
+System-level permissions (`system.*`) cannot be restricted per user and are
+filtered out of the restriction picker. Administrative safeguards the backend
+enforces are surfaced verbatim from its 409 responses: last active superuser,
+your own last role-management permission, and the last account able to manage
+roles.
 
 ## Commands
 
