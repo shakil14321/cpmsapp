@@ -19,7 +19,7 @@ import { Card } from '@/components/ui/card';
 import { Accents, Spacing } from '@/constants/theme';
 import { useSession } from '@/features/auth/session';
 import { useEmployee } from '@/features/employees/hooks';
-import { OptionSheet } from '@/features/rbac/components/option-sheet';
+import { OptionSheet } from '@/components/ui/option-sheet';
 import {
   useAssignableRoles,
   useAssignRole,

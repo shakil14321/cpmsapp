@@ -14,7 +14,8 @@ import { RequirePermission } from '@/components/guards/require-permission';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Spacing } from '@/constants/theme';
+import { Accents, Spacing } from '@/constants/theme';
+import { useSession } from '@/features/auth/session';
 import { TargetProgress } from '@/features/targets/components/target-progress';
 import { useTargets } from '@/features/targets/hooks';
 import type { EmployeeTarget } from '@/features/targets/types';
@@ -155,6 +156,7 @@ function TargetRow({ target }: { target: EmployeeTarget }) {
 }
 
 function TargetsList() {
+  const { can } = useSession();
   const [department, setDepartment] = useState<DepartmentCode | null>(null);
   const [periodType, setPeriodType] = useState<PeriodType | null>(null);
   const [ordering, setOrdering] = useState(DEFAULT_ORDERING);
@@ -190,7 +192,25 @@ function TargetsList() {
 
   return (
     <View style={styles.screen}>
-      <Stack.Screen options={{ title: 'Targets' }} />
+      <Stack.Screen
+        options={{
+          title: 'Targets',
+          headerRight: can('targets.manage_targets')
+            ? () => (
+                <Pressable
+                  onPress={() => router.push('/targets/form' as Href)}
+                  hitSlop={12}
+                  accessibilityRole="button"
+                  accessibilityLabel="Create a target"
+                >
+                  <ThemedText type="small" style={styles.newAction}>
+                    New
+                  </ThemedText>
+                </Pressable>
+              )
+            : undefined,
+        }}
+      />
 
       <View style={styles.toolbar}>
         <ChipRow
@@ -385,6 +405,9 @@ const styles = StyleSheet.create({
   retry: {
     marginTop: Spacing.two,
     minWidth: 160,
+  },
+  newAction: {
+    color: Accents.blue.color,
   },
   pressed: {
     opacity: 0.85,

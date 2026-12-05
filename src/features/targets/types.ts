@@ -19,6 +19,16 @@ export interface EmployeeTarget {
   achieved_count: number;
 }
 
+/** `EmployeeTargetWriteSerializer` — what create and partial update accept. */
+export interface TargetInput {
+  employee: string;
+  department: DepartmentCode;
+  period_type: PeriodType;
+  start_date: string;
+  end_date: string;
+  target_count: number;
+}
+
 /** Query parameters accepted by `GET /targets/` (filter + ordering fields). */
 export interface TargetListParams {
   page?: number;

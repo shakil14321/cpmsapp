@@ -8,6 +8,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Spacing } from '@/constants/theme';
+import { useSession } from '@/features/auth/session';
 import { TargetProgress } from '@/features/targets/components/target-progress';
 import { useTarget } from '@/features/targets/hooks';
 import type { EmployeeTarget } from '@/features/targets/types';
@@ -44,6 +45,7 @@ function Field({ label, value }: { label: string; value: string }) {
 }
 
 function TargetDetail({ target }: { target: EmployeeTarget }) {
+  const { can } = useSession();
   const frozen = target.achieved_count > 0;
   const remaining = Math.max(0, target.target_count - target.achieved_count);
 
@@ -98,6 +100,15 @@ function TargetDetail({ target }: { target: EmployeeTarget }) {
           }
         />
       </Card>
+
+      {can('targets.manage_targets') ? (
+        <Button
+          label={frozen ? 'Adjust target count' : 'Edit target'}
+          variant="secondary"
+          onPress={() => router.push(`/targets/form?id=${target.id}` as Href)}
+          style={styles.edit}
+        />
+      ) : null}
     </ScrollView>
   );
 }
@@ -176,5 +187,8 @@ const styles = StyleSheet.create({
   action: {
     marginTop: Spacing.two,
     minWidth: 180,
+  },
+  edit: {
+    marginTop: Spacing.two,
   },
 });

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -8,6 +9,7 @@ import {
 } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { TextField } from '@/components/ui/text-field';
 import { Accents, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -23,6 +25,10 @@ export interface SheetOption {
  * One sheet instance is reused for multi-step flows (permission → scope) by
  * swapping the options, because nesting a second `Modal` inside an open one is
  * unreliable on Android.
+ *
+ * `searchable` adds a filter box for long option lists (e.g. employees). The
+ * query lives in this component, so remount the sheet (a changing `key`) if it
+ * must start empty each time it opens.
  */
 export function OptionSheet({
   visible,
@@ -34,6 +40,7 @@ export function OptionSheet({
   isLoading = false,
   errorText = null,
   emptyLabel = 'Nothing available.',
+  searchable = false,
 }: {
   visible: boolean;
   title: string;
@@ -44,8 +51,19 @@ export function OptionSheet({
   isLoading?: boolean;
   errorText?: string | null;
   emptyLabel?: string;
+  searchable?: boolean;
 }) {
   const theme = useTheme();
+  const [query, setQuery] = useState('');
+
+  const needle = query.trim().toLowerCase();
+  const visibleOptions = needle
+    ? options.filter((option) =>
+        `${option.label} ${option.description ?? ''}`
+          .toLowerCase()
+          .includes(needle),
+      )
+    : options;
 
   return (
     <Modal
@@ -78,6 +96,18 @@ export function OptionSheet({
             </Pressable>
           </View>
 
+          {searchable && !isLoading && !errorText && options.length > 0 ? (
+            <TextField
+              label="Search"
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Type to filter…"
+              autoCapitalize="none"
+              autoCorrect={false}
+              returnKeyType="search"
+            />
+          ) : null}
+
           {isLoading ? (
             <ActivityIndicator style={styles.loading} />
           ) : errorText ? (
@@ -88,17 +118,17 @@ export function OptionSheet({
             >
               {errorText}
             </ThemedText>
-          ) : options.length === 0 ? (
+          ) : visibleOptions.length === 0 ? (
             <ThemedText
               type="small"
               themeColor="textSecondary"
               style={styles.message}
             >
-              {emptyLabel}
+              {needle ? 'No match for that search.' : emptyLabel}
             </ThemedText>
           ) : (
             <ScrollView style={styles.list} keyboardShouldPersistTaps="handled">
-              {options.map((option) => (
+              {visibleOptions.map((option) => (
                 <Pressable
                   key={option.value}
                   onPress={() => onSelect(option.value)}
