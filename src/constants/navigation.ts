@@ -74,7 +74,7 @@ export const NAV_SECTIONS: NavSection[] = [
         label: 'Targets',
         to: '/targets',
         permissions: ['targets.view_targets'],
-        available: false,
+        available: true,
       },
       {
         label: 'Reports',

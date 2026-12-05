@@ -15,7 +15,8 @@ web frontend in [`../pms/frontend`](../pms/frontend).
 | 4 | Order creation — single, separate (batch) and combined modes | ✅ Done |
 | 5 | Employee directory + deactivate / reactivate lifecycle | ✅ Done |
 | 6 | RBAC access workspace (roles, restrictions, superuser, effective access) | ✅ Done |
-| 7+ | Bulk actions, targets, roles/permissions CRUD, admin | ⏳ Next |
+| 7 | Production targets (list + detail, achievement from completion credits) | ✅ Done |
+| 8+ | Order tasks, target creation, roles/permissions/admin CRUD | ⏳ Next |
 
 ## Requirements
 
@@ -83,11 +84,13 @@ src/
 │   │   ├── index.tsx        # Dashboard (reports | personal variant)
 │   │   ├── production.tsx   # My work queue (per-department completion)
 │   │   ├── orders.tsx       # Orders list (search, filters, pagination)
-│   │   └── reports.tsx      # Reports
+│   │   └── reports.tsx      # Reports hub → Production targets
 │   ├── orders/[id].tsx      # Order detail (pushed from Orders / My work)
 │   ├── orders/new.tsx       # Order creation (single / separate / combined)
 │   ├── employees/index.tsx  # Employee directory (search, sort, pagination)
 │   ├── employees/[id].tsx   # Employee detail + account lifecycle
+│   ├── targets/index.tsx    # Target list (department/period/sort, pagination)
+│   ├── targets/[id].tsx     # Target detail (achievement + definition)
 │   ├── admin/users/[id].tsx # RBAC access workspace for one account
 │   ├── login.tsx            # Sign in (RHF + zod, 429 lockout countdown)
 │   ├── forgot-password.tsx  reset-password.tsx
@@ -99,6 +102,7 @@ src/
 │   ├── dashboard/           # permission-aware dashboard (reports | personal)
 │   ├── employees/           # directory, lifecycle, assignee options
 │   ├── rbac/                # roles, restrictions, superuser, effective access
+│   ├── targets/             # targetsApi, hooks, types, TargetProgress
 │   ├── orders/              # ordersApi, hooks, types, batch helpers, CompleteButton
 │   └── reports/             # reportsApi + TanStack Query hooks
 ├── components/
@@ -206,6 +210,28 @@ filtered out of the restriction picker. Administrative safeguards the backend
 enforces are surfaced verbatim from its 409 responses: last active superuser,
 your own last role-management permission, and the last account able to manage
 roles.
+
+## Targets
+
+`/targets` (list) and `/targets/[id]` (detail) read `GET /targets/`, scoped
+server-side by `targets.view_targets`, and are reached from the Reports tab or
+the sidebar's Performance section.
+
+`achieved_count` is the number of **completion credits** the backend attributed
+to the target when a department finished an order — the client never counts
+anything itself, and `TargetProgress` mirrors the backend's own capped
+percentage so the two can never disagree.
+
+This phase is **read-only**: the backend has no `DELETE /targets/`, and creating
+or editing a target needs `targets.manage_targets`, which stays on the web
+client. The detail screen explains two server rules rather than tempting an
+invalid edit: a target that already holds completion credits has its employee,
+department, period type and date range frozen (only `target_count` stays
+editable), and overlapping targets for the same employee and period type are
+rejected with the backend's own field message.
+
+`created_by` is nullable on the backend, so the attribution line degrades to the
+creation date alone rather than showing an empty author.
 
 ## Commands
 

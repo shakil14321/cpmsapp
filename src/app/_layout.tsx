@@ -62,6 +62,9 @@ export default function RootLayout() {
             <Stack.Screen name="orders/new" options={{ title: 'New order' }} />
             <Stack.Screen name="employees/index" options={{ title: 'Employees' }} />
             <Stack.Screen name="employees/[id]" options={{ title: 'Employee' }} />
+            {/* Pushed from the Reports tab. */}
+            <Stack.Screen name="targets/index" options={{ title: 'Targets' }} />
+            <Stack.Screen name="targets/[id]" options={{ title: 'Target' }} />
             <Stack.Screen
               name="admin/users/[id]"
               options={{ title: 'User access' }}
