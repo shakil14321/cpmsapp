@@ -2,6 +2,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 
 import { LoadingView, StateView } from '@/components/feedback/screen-states';
+import { RequirePermission } from '@/components/guards/require-permission';
 import { ActiveBadge } from '@/components/shared/status-badge';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
@@ -27,9 +28,11 @@ function MetaRow({ label, value }: { label: string; value: string }) {
 }
 
 function EmployeeDetail({ employee }: { employee: Employee }) {
-  const { can } = useSession();
+  const { can, user } = useSession();
   const mutation = useSetEmployeeActive(employee.id);
   const canChangeStatus = can('employees.deactivate_employee');
+  // The backend refuses self-deactivation (PolicyConflict), so never offer it.
+  const isSelf = user?.id === employee.id;
 
   const changeStatus = () => {
     const nextActive = !employee.is_active;
@@ -151,11 +154,13 @@ function EmployeeDetail({ employee }: { employee: Employee }) {
             }
             variant={employee.is_active ? 'danger' : 'primary'}
             loading={mutation.isPending}
-            disabled={mutation.isPending}
+            disabled={mutation.isPending || isSelf}
             onPress={changeStatus}
           />
           <ThemedText type="small" themeColor="textSecondary" style={styles.hint}>
-            Reactivation never restores previously held roles.
+            {isSelf
+              ? 'You cannot deactivate your own account.'
+              : 'Reactivation never restores previously held roles.'}
           </ThemedText>
         </View>
       ) : null}
@@ -166,12 +171,20 @@ function EmployeeDetail({ employee }: { employee: Employee }) {
 /**
  * Employee detail.
  *
- * `GET /employees/{id}/` is scoped like the list: an account outside the
- * caller's scope answers 404, which renders as a not-found state. Editing
- * profiles and assigning roles live in the RBAC workspace (a later phase); this
- * screen covers the read view plus the account lifecycle.
+ * `GET /employees/{id}/` is scoped like the list (`employees.view_employee`): an
+ * account outside the caller's scope answers 404, which renders as a not-found
+ * state. Editing profiles and assigning roles live in the RBAC workspace (a
+ * later phase); this screen covers the read view plus the account lifecycle.
  */
 export default function EmployeeDetailsScreen() {
+  return (
+    <RequirePermission permissions={['employees.view_employee']}>
+      <EmployeeDetails />
+    </RequirePermission>
+  );
+}
+
+function EmployeeDetails() {
   const params = useLocalSearchParams();
   const rawId = params.id;
   const employeeId = Array.isArray(rawId) ? rawId[0] : rawId;
