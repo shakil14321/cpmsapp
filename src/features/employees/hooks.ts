@@ -7,7 +7,11 @@ import {
 import type { DepartmentCode } from '@/lib/api/types';
 
 import { employeesApi, type EmployeeListParams } from './api';
-import type { Employee } from './types';
+import type {
+  Employee,
+  EmployeeCreateInput,
+  EmployeeUpdateInput,
+} from './types';
 
 export const employeeKeys = {
   all: ['employees'] as const,
@@ -30,6 +34,36 @@ export function useEmployee(id: string | undefined) {
     queryKey: employeeKeys.detail(id ?? ''),
     queryFn: () => employeesApi.get(id as string),
     enabled: Boolean(id),
+  });
+}
+
+/** `POST /employees/` — needs `employees.create_employee`. */
+export function useCreateEmployee() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: EmployeeCreateInput) => employeesApi.create(input),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: employeeKeys.all });
+      void queryClient.invalidateQueries({ queryKey: ['audit'] });
+    },
+  });
+}
+
+/**
+ * `PATCH /employees/{id}/` — needs `employees.edit_employee`.
+ *
+ * Role changes additionally require `users.manage_users` at scope ALL, which
+ * the backend enforces independently of the edit permission.
+ */
+export function useUpdateEmployee(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: EmployeeUpdateInput) => employeesApi.update(id, input),
+    onSuccess: (employee) => {
+      queryClient.setQueryData(employeeKeys.detail(id), employee);
+      void queryClient.invalidateQueries({ queryKey: employeeKeys.all });
+      void queryClient.invalidateQueries({ queryKey: ['rbac'] });
+    },
   });
 }
 

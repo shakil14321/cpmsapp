@@ -1,10 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { invitationsApi } from './api';
-import type { InvitationListParams } from './types';
+import type { InvitationCreateInput, InvitationListParams } from './types';
 
 export const invitationKeys = {
-  list: (params: InvitationListParams) => ['invitations', 'list', params] as const,
+  all: ['invitations'] as const,
+  list: (params: InvitationListParams) =>
+    ['invitations', 'list', params] as const,
+  detail: (id: string) => ['invitations', 'detail', id] as const,
   settings: () => ['invitations', 'settings'] as const,
 };
 
@@ -17,16 +20,16 @@ export function useInvitations(params: InvitationListParams) {
   });
 }
 
-/** One invitation; always read-only UI on mobile. */
-export function useInvitation(id: string) {
+/** One invitation; the record itself is immutable. */
+export function useInvitation(id: string | undefined) {
   return useQuery({
-    queryKey: ['invitations', 'detail', id],
-    queryFn: () => invitationsApi.get(id),
+    queryKey: invitationKeys.detail(id ?? ''),
+    queryFn: () => invitationsApi.get(id as string),
     enabled: Boolean(id),
   });
 }
 
-/** Settings read-only. */
+/** Settings are readable with `invitations.manage_settings`. */
 export function useInvitationSettings(enabled = true) {
   return useQuery({
     queryKey: invitationKeys.settings(),
@@ -41,7 +44,7 @@ export function useCreateInvitation() {
   return useMutation({
     mutationFn: (input: InvitationCreateInput) => invitationsApi.create(input),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['invitations'] });
+      void queryClient.invalidateQueries({ queryKey: invitationKeys.all });
       void queryClient.invalidateQueries({ queryKey: ['audit'] });
     },
   });
@@ -53,7 +56,7 @@ export function useResendInvitation() {
   return useMutation({
     mutationFn: (id: string) => invitationsApi.resend(id),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['invitations'] });
+      void queryClient.invalidateQueries({ queryKey: invitationKeys.all });
     },
   });
 }
@@ -64,7 +67,7 @@ export function useCancelInvitation() {
   return useMutation({
     mutationFn: (id: string) => invitationsApi.cancel(id),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['invitations'] });
+      void queryClient.invalidateQueries({ queryKey: invitationKeys.all });
     },
   });
 }
@@ -75,7 +78,7 @@ export function useUpdateInvitationSettings() {
   return useMutation({
     mutationFn: (hours: number) => invitationsApi.updateSettings(hours),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['invitations', 'settings'] });
+      void queryClient.invalidateQueries({ queryKey: invitationKeys.settings() });
       void queryClient.invalidateQueries({ queryKey: ['system', 'settings'] });
     },
   });

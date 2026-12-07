@@ -20,6 +20,26 @@ export interface Employee {
   date_joined: string;
 }
 
+/** Input for `POST /employees/` — roles are Dynamic Role ids. */
+export interface EmployeeCreateInput {
+  username: string;
+  password: string;
+  full_name: string;
+  employee_code: string;
+  roles: string[];
+  email?: string;
+  is_active?: boolean;
+}
+
+/** Input for `PATCH /employees/{id}/` — never the password or account status. */
+export interface EmployeeUpdateInput {
+  full_name?: string;
+  employee_code?: string;
+  /** When provided, replaces the active role assignments. */
+  roles?: string[];
+  email?: string;
+}
+
 /**
  * Deactivation response.
  *

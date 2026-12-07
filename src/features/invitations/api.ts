@@ -24,4 +24,12 @@ export const invitationsApi = {
   resend: (id: string) => post<Invitation>(`/invitations/${id}/resend/`),
 
   cancel: (id: string) => post<Invitation>(`/invitations/${id}/cancel/`),
+
+  /** `invitations.manage_settings` — business-level lifetime, not system policy. */
+  getSettings: () => get<InvitationSettings>('/invitations/settings/'),
+
+  updateSettings: (invitationExpiryHours: number) =>
+    patch<InvitationSettings>('/invitations/settings/', {
+      invitation_expiry_hours: invitationExpiryHours,
+    }),
 };

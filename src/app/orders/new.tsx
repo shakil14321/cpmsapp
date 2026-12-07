@@ -32,6 +32,7 @@ import {
   useCreateBatchOrders,
   useCreateCombinedOrder,
   useCreateOrder,
+  usePreviewOrderCard,
 } from '@/features/orders/hooks';
 import type { CreationMode, UploadFile } from '@/features/orders/types';
 import { useTheme } from '@/hooks/use-theme';
@@ -250,6 +251,8 @@ export default function NewOrderScreen() {
   const [operatorId, setOperatorId] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewUri, setPreviewUri] = useState<string | null>(null);
 
   const canViewEmployees = can('employees.view_employee');
   const cuttingOptions = useAssigneeOptions('CUTTING', canViewEmployees);
@@ -258,6 +261,7 @@ export default function NewOrderScreen() {
   const createSingle = useCreateOrder();
   const createBatch = useCreateBatchOrders();
   const createCombined = useCreateCombinedOrder();
+  const preview = usePreviewOrderCard();
   const pending =
     createSingle.isPending || createBatch.isPending || createCombined.isPending;
 
@@ -349,6 +353,40 @@ export default function NewOrderScreen() {
       mode === 'single'
         ? accepted.slice(0, 1)
         : [...current, ...accepted].slice(0, MAX_ORDER_IMAGES),
+    );
+  };
+
+  /**
+   * Render a card preview for the current inputs without creating anything.
+   *
+   * The preview endpoint accepts a single original image, so the first attached
+   * image is used; it is the only meaningful preview for a multi-image order.
+   */
+  const openPreview = () => {
+    setFormError(null);
+    const base = baseNumber.trim();
+    if (!base || images.length === 0) {
+      setFormError('Enter an order number and attach at least one image first.');
+      return;
+    }
+    if (!cuttingManId || !operatorId) {
+      setFormError('Select both a cutting man and an operator to preview the card.');
+      return;
+    }
+    preview.mutate(
+      {
+        order_number: base,
+        original_image: toUploadFile(images[0].asset),
+        cutting_man: cuttingManId,
+        operator: operatorId,
+      },
+      {
+        onSuccess: (uri) => {
+          setPreviewUri(`${uri}?t=${Date.now()}`);
+          setPreviewOpen(true);
+        },
+        onError: (error) => setFormError(errorMessage(error)),
+      },
     );
   };
 
@@ -593,6 +631,14 @@ export default function NewOrderScreen() {
         )}
       </Card>
 
+      <Button
+        label={preview.isPending ? 'Rendering preview…' : 'Preview card'}
+        variant="secondary"
+        loading={preview.isPending}
+        disabled={preview.isPending || images.length === 0 || !canViewEmployees}
+        onPress={openPreview}
+      />
+
       {formError ? (
         <View style={styles.alert}>
           <ThemedText type="small" style={styles.alertText}>
@@ -619,6 +665,36 @@ export default function NewOrderScreen() {
         generated card. Numbers already used by an existing order are rejected
         server-side.
       </ThemedText>
+
+      <Modal
+        visible={previewOpen}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setPreviewOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalSheet, { backgroundColor: theme.background }]}>
+            <ThemedText type="smallBold">Order card preview</ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              Rendered by the server from the first attached image. Nothing has
+              been created yet.
+            </ThemedText>
+            {previewUri ? (
+              <Image
+                source={{ uri: previewUri }}
+                style={styles.previewImage}
+                contentFit="contain"
+                accessibilityLabel="Generated order card preview"
+              />
+            ) : null}
+            <Button
+              label="Close preview"
+              variant="secondary"
+              onPress={() => setPreviewOpen(false)}
+            />
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -726,6 +802,11 @@ const styles = StyleSheet.create({
   },
   modalList: {
     maxHeight: 360,
+  },
+  previewImage: {
+    width: '100%',
+    aspectRatio: 4 / 3,
+    borderRadius: Spacing.two,
   },
   modalLoading: {
     paddingVertical: Spacing.four,

@@ -1,5 +1,6 @@
 import { router, Stack, useLocalSearchParams, type Href } from 'expo-router';
-import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { LoadingView, StateView } from '@/components/feedback/screen-states';
 import { RequirePermission } from '@/components/guards/require-permission';
@@ -7,11 +8,19 @@ import { ActiveBadge } from '@/components/shared/status-badge';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { ModalSheet } from '@/components/ui/modal-sheet';
+import { TextField } from '@/components/ui/text-field';
 import { Spacing } from '@/constants/theme';
 import { useSession } from '@/features/auth/session';
-import { useEmployee, useSetEmployeeActive } from '@/features/employees/hooks';
+import {
+  useEmployee,
+  useSetEmployeeActive,
+  useUpdateEmployee,
+} from '@/features/employees/hooks';
 import type { Employee } from '@/features/employees/types';
-import { errorMessage } from '@/lib/api/errors';
+import { useAssignableRoles } from '@/features/rbac/hooks';
+import { useTheme } from '@/hooks/use-theme';
+import { errorMessage, errorSummary } from '@/lib/api/errors';
 import { formatDate, humanize } from '@/lib/utils/format';
 
 function MetaRow({ label, value }: { label: string; value: string }) {
@@ -27,9 +36,79 @@ function MetaRow({ label, value }: { label: string; value: string }) {
   );
 }
 
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 function EmployeeDetail({ employee }: { employee: Employee }) {
+  const theme = useTheme();
   const { can, user } = useSession();
   const mutation = useSetEmployeeActive(employee.id);
+  const update = useUpdateEmployee(employee.id);
+  const canEdit = can('employees.edit_employee');
+  const canAssignRoles = can('users.manage_users');
+  const canReadRoles = can('roles.view_roles');
+  const rolesQuery = useAssignableRoles(canAssignRoles && canReadRoles);
+
+  const [editOpen, setEditOpen] = useState(false);
+  const [fullName, setFullName] = useState(employee.full_name);
+  const [employeeCode, setEmployeeCode] = useState(employee.employee_code);
+  const [email, setEmail] = useState(employee.email ?? '');
+  const [roleIds, setRoleIds] = useState<string[]>([]);
+  const [editError, setEditError] = useState<string | null>(null);
+
+  // Active role codes come from the employee; map them to ids once the
+  // catalogue is available. This never invents a role.
+  useEffect(() => {
+    if (!editOpen) return;
+    setFullName(employee.full_name);
+    setEmployeeCode(employee.employee_code);
+    setEmail(employee.email ?? '');
+    setEditError(null);
+    const byCode = new Map((rolesQuery.data ?? []).map((role) => [role.code, role.id]));
+    setRoleIds(
+      employee.roles
+        .map((code) => byCode.get(code))
+        .filter((id): id is string => Boolean(id)),
+    );
+  }, [editOpen, employee, rolesQuery.data]);
+
+  const toggleRole = (id: string) => {
+    setRoleIds((current) =>
+      current.includes(id) ? current.filter((value) => value !== id) : [...current, id],
+    );
+  };
+
+  const saveEdit = () => {
+    setEditError(null);
+    if (!fullName.trim()) {
+      setEditError('Full name is required.');
+      return;
+    }
+    if (!employeeCode.trim()) {
+      setEditError('Employee code is required.');
+      return;
+    }
+    if (email.trim() && !EMAIL_PATTERN.test(email.trim())) {
+      setEditError('Enter a valid email address.');
+      return;
+    }
+    update.mutate(
+      {
+        full_name: fullName.trim(),
+        employee_code: employeeCode.trim(),
+        email: email.trim(),
+        // Never send roles unless the catalogue was actually readable; sending
+        // an empty list would silently revoke every role.
+        ...(canAssignRoles && canReadRoles ? { roles: roleIds } : {}),
+      },
+      {
+        onSuccess: () => {
+          setEditOpen(false);
+          Alert.alert('Employee updated', 'The profile was saved.');
+        },
+        onError: (error) => setEditError(errorSummary(error)),
+      },
+    );
+  };
   const canChangeStatus = can('employees.deactivate_employee');
   // Same pair of permissions the access workspace's own route guard accepts.
   const canManageAccess =
@@ -103,6 +182,13 @@ function EmployeeDetail({ employee }: { employee: Employee }) {
           }
         />
         <MetaRow label="Joined" value={formatDate(employee.date_joined)} />
+        {canEdit ? (
+          <Button
+            label="Edit employee"
+            variant="secondary"
+            onPress={() => setEditOpen(true)}
+          />
+        ) : null}
       </Card>
 
       <Card style={styles.card}>
@@ -175,6 +261,110 @@ function EmployeeDetail({ employee }: { employee: Employee }) {
           </ThemedText>
         </View>
       ) : null}
+
+      <ModalSheet
+        visible={editOpen}
+        title="Edit employee"
+        description="Username, password and account status are not editable here. Saving roles replaces the active assignments and keeps revoked ones in history."
+        onClose={() => setEditOpen(false)}
+        footer={
+          <>
+            {editError ? (
+              <ThemedText type="small" style={styles.errorText}>{editError}</ThemedText>
+            ) : null}
+            <Button
+              label={update.isPending ? 'Saving…' : 'Save changes'}
+              loading={update.isPending}
+              disabled={update.isPending}
+              onPress={saveEdit}
+            />
+          </>
+        }
+      >
+        <TextField label="Full name *" value={fullName} onChangeText={setFullName} />
+        <TextField
+          label="Employee code *"
+          value={employeeCode}
+          onChangeText={setEmployeeCode}
+          autoCapitalize="characters"
+          autoCorrect={false}
+        />
+        <TextField
+          label="Email address"
+          value={email}
+          onChangeText={setEmail}
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoCorrect={false}
+        />
+        <ThemedText type="small" themeColor="textSecondary">
+          Changing the email resets verification and triggers a new verification
+          email. Leave it blank to remove the address.
+        </ThemedText>
+
+        {canAssignRoles ? (
+          <View style={styles.roleEditor}>
+            <ThemedText type="smallBold">Roles</ThemedText>
+            {!can('roles.view_roles') ? (
+              <ThemedText type="small" themeColor="textSecondary">
+                Your account cannot read the role catalogue. Existing roles are
+                left unchanged.
+              </ThemedText>
+            ) : rolesQuery.isPending ? (
+              <ThemedText type="small" themeColor="textSecondary">Loading roles…</ThemedText>
+            ) : rolesQuery.isError ? (
+              <ThemedText type="small" style={styles.errorText}>
+                {errorSummary(rolesQuery.error)}
+              </ThemedText>
+            ) : (
+              (rolesQuery.data ?? []).map((role) => {
+                const checked = roleIds.includes(role.id);
+                return (
+                  <Pressable
+                    key={role.id}
+                    onPress={() => toggleRole(role.id)}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked }}
+                    style={[
+                      styles.roleOption,
+                      {
+                        backgroundColor: checked
+                          ? theme.backgroundSelected
+                          : theme.backgroundElement,
+                      },
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.roleCheck,
+                        {
+                          borderColor: checked ? '#3C87F7' : theme.backgroundSelected,
+                          backgroundColor: checked ? '#3C87F7' : 'transparent',
+                        },
+                      ]}
+                    >
+                      {checked ? (
+                        <ThemedText type="small" style={styles.roleCheckMark}>✓</ThemedText>
+                      ) : null}
+                    </View>
+                    <View style={styles.roleOptionText}>
+                      <ThemedText type="smallBold">{role.name}</ThemedText>
+                      <ThemedText type="small" themeColor="textSecondary">
+                        {role.code}
+                      </ThemedText>
+                    </View>
+                  </Pressable>
+                );
+              })
+            )}
+          </View>
+        ) : (
+          <ThemedText type="small" themeColor="textSecondary">
+            Roles are not changed from this form: assigning roles needs
+            users.manage_users. Your other edits will not modify them.
+          </ThemedText>
+        )}
+      </ModalSheet>
     </ScrollView>
   );
 }
@@ -296,5 +486,34 @@ const styles = StyleSheet.create({
   retry: {
     marginTop: Spacing.two,
     minWidth: 160,
+  },
+  errorText: {
+    color: '#DC2626',
+  },
+  roleEditor: {
+    gap: Spacing.one,
+  },
+  roleOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    padding: Spacing.two,
+    borderRadius: Spacing.two,
+  },
+  roleOptionText: {
+    flex: 1,
+  },
+  roleCheck: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  roleCheckMark: {
+    color: '#ffffff',
+    fontWeight: '700',
+    lineHeight: 15,
   },
 });

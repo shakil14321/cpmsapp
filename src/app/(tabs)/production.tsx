@@ -20,9 +20,14 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Spacing } from '@/constants/theme';
 import { useSession } from '@/features/auth/session';
+import { BulkActionsDialog } from '@/features/orders/components/bulk-actions-dialog';
 import { CompleteButton } from '@/features/orders/components/complete-button';
 import { useOrders } from '@/features/orders/hooks';
-import type { Order, WorkScope } from '@/features/orders/types';
+import type {
+  Order,
+  SelectionResolveInput,
+  WorkScope,
+} from '@/features/orders/types';
 import { departmentStatus, myDepartments } from '@/features/orders/utils';
 import { errorMessage } from '@/lib/api/errors';
 import { formatDate, formatNumber, humanize } from '@/lib/utils/format';
@@ -55,6 +60,31 @@ function KpiCard({
   );
 }
 
+function SelectBox({
+  checked,
+  onPress,
+  label,
+}: {
+  checked: boolean;
+  onPress: () => void;
+  label: string;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked }}
+      accessibilityLabel={label}
+      hitSlop={8}
+      style={[styles.selectBox, checked && styles.selectBoxChecked]}
+    >
+      {checked ? (
+        <ThemedText type="small" style={styles.selectMark}>✓</ThemedText>
+      ) : null}
+    </Pressable>
+  );
+}
+
 function ScopeChip({
   label,
   active,
@@ -80,11 +110,35 @@ function ScopeChip({
 }
 
 /** One assigned order with a completion control per department owned by the user. */
-function AssignmentCard({ order, userId }: { order: Order; userId: string }) {
+function AssignmentCard({
+  order,
+  userId,
+  selected,
+  onToggle,
+  selectable,
+}: {
+  order: Order;
+  userId: string;
+  selected: boolean;
+  onToggle: () => void;
+  selectable: boolean;
+}) {
   const departments = myDepartments(order, userId);
 
   return (
     <Card style={styles.card}>
+      {selectable ? (
+        <View style={styles.selectRow}>
+          <SelectBox
+            checked={selected}
+            onPress={onToggle}
+            label={`Select order ${order.order_number}`}
+          />
+          <ThemedText type="small" themeColor="textSecondary">
+            Include in bulk action
+          </ThemedText>
+        </View>
+      ) : null}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Open order ${order.order_number}`}
@@ -138,8 +192,11 @@ function MyWorkQueue({
   refreshing: boolean;
   onRefresh: () => void;
 }) {
+  const { can } = useSession();
   const [scope, setScope] = useState<WorkScope>('active');
   const [page, setPage] = useState(1);
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const [bulkMode, setBulkMode] = useState<'status' | 'assign' | null>(null);
 
   const mine = useMemo(
     () => orders.filter((order) => myDepartments(order, userId).length > 0),
@@ -160,6 +217,36 @@ function MyWorkQueue({
     currentPage * PAGE_SIZE,
   );
 
+  const selectable = can('production.update_status') || can('orders.assign_order');
+  const visibleIds = visible.map((order) => order.id);
+  const selectedVisible = visibleIds.filter((id) => selected.has(id)).length;
+  const allVisibleSelected = visibleIds.length > 0 && selectedVisible === visibleIds.length;
+
+  const toggleSelected = (id: string) => {
+    setSelected((previous) => {
+      const next = new Set(previous);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleVisible = () => {
+    setSelected((previous) => {
+      const next = new Set(previous);
+      if (allVisibleSelected) {
+        visibleIds.forEach((id) => next.delete(id));
+      } else {
+        visibleIds.forEach((id) => next.add(id));
+      }
+      return next;
+    });
+  };
+
+  const selectAllFiltered = () => {
+    setSelected(new Set(filtered.map((order) => order.id)));
+  };
+
   const pending = filtered.filter((order) =>
     myDepartments(order, userId).some(
       (department) => departmentStatus(order, department) === 'PENDING',
@@ -171,10 +258,19 @@ function MyWorkQueue({
   ).map((department) => humanize(department));
 
   return (
+    <>
     <FlatList
       data={visible}
       keyExtractor={(order) => order.id}
-      renderItem={({ item }) => <AssignmentCard order={item} userId={userId} />}
+      renderItem={({ item }) => (
+        <AssignmentCard
+          order={item}
+          userId={userId}
+          selected={selected.has(item.id)}
+          onToggle={() => toggleSelected(item.id)}
+          selectable={selectable}
+        />
+      )}
       contentContainerStyle={styles.listContent}
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
@@ -219,6 +315,57 @@ function MyWorkQueue({
               }}
             />
           </View>
+
+          {selectable ? (
+            <View style={styles.selectionBar}>
+              <SelectBox
+                checked={allVisibleSelected}
+                onPress={toggleVisible}
+                label="Select all assignments on this page"
+              />
+              <ThemedText type="small" themeColor="textSecondary" style={styles.selectionLabel}>
+                {selected.size > 0
+                  ? `${selected.size} selected`
+                  : 'Select all on this page'}
+              </ThemedText>
+              {selected.size < filtered.length ? (
+                <Pressable onPress={selectAllFiltered} accessibilityRole="button">
+                  <ThemedText type="small" style={styles.refresh}>
+                    Select all {filtered.length}
+                  </ThemedText>
+                </Pressable>
+              ) : null}
+              {selected.size > 0 ? (
+                <Pressable
+                  onPress={() => setSelected(new Set())}
+                  accessibilityRole="button"
+                >
+                  <ThemedText type="small" style={styles.refresh}>Clear</ThemedText>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
+
+          {selected.size > 0 ? (
+            <View style={styles.bulkRow}>
+              {can('production.update_status') ? (
+                <Button
+                  label="Bulk update status"
+                  variant="secondary"
+                  onPress={() => setBulkMode('status')}
+                  style={styles.bulkButton}
+                />
+              ) : null}
+              {can('orders.assign_order') ? (
+                <Button
+                  label="Bulk assign"
+                  variant="secondary"
+                  onPress={() => setBulkMode('assign')}
+                  style={styles.bulkButton}
+                />
+              ) : null}
+            </View>
+          ) : null}
         </View>
       }
       ListEmptyComponent={
@@ -271,6 +418,22 @@ function MyWorkQueue({
         </View>
       }
     />
+
+    {bulkMode ? (
+      <BulkActionsDialog
+        visible
+        mode={bulkMode}
+        onClose={() => setBulkMode(null)}
+        count={selected.size}
+        selection={{
+          mode: 'ids',
+          ids: Array.from(selected).sort(),
+        } satisfies SelectionResolveInput}
+        params={{}}
+        onCompleted={() => setSelected(new Set())}
+      />
+    ) : null}
+    </>
   );
 }
 
@@ -278,8 +441,10 @@ function MyWork() {
   const { user } = useSession();
   const [refreshing, setRefreshing] = useState(false);
 
+  // The backend only accepts created_at, order_number and overall_status for
+  // ordering; `-updated_at` is rejected with a 400.
   const params = useMemo(
-    () => ({ page_size: FETCH_SIZE, ordering: '-updated_at' }),
+    () => ({ page_size: FETCH_SIZE, ordering: '-created_at' }),
     [],
   );
   const query = useOrders(params);
@@ -417,6 +582,45 @@ const styles = StyleSheet.create({
   },
   scopeChipActive: {
     backgroundColor: 'rgba(60,135,247,0.22)',
+  },
+  selectBox: {
+    width: 24,
+    height: 24,
+    borderRadius: 6,
+    borderWidth: 2,
+    borderColor: 'rgba(128,128,128,0.6)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  selectBoxChecked: {
+    backgroundColor: '#3C87F7',
+    borderColor: '#3C87F7',
+  },
+  selectMark: {
+    color: '#ffffff',
+    fontWeight: '700',
+    lineHeight: 16,
+  },
+  selectRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+  },
+  selectionBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: Spacing.two,
+  },
+  selectionLabel: {
+    flexGrow: 1,
+  },
+  bulkRow: {
+    flexDirection: 'row',
+    gap: Spacing.two,
+  },
+  bulkButton: {
+    flex: 1,
   },
   card: {
     padding: Spacing.three,

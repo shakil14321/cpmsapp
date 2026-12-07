@@ -1,23 +1,33 @@
 /**
- * RBAC endpoints used by the access workspace.
+ * RBAC endpoints used by the administration workspace.
  *
  * Permission rules verified in `apps/rbac/views.py`:
- *  - `GET/POST/DELETE /rbac/users/{id}/roles/` → `users.manage_users`
- *  - `GET/PUT/DELETE /rbac/users/{id}/scope-restrictions/` →
+ *  - roles: read `roles.view_roles`, write `roles.manage_roles`
+ *  - permissions: read `permissions.view_permissions`, write `permissions.manage_permissions`
+ *  - departments: read `departments.view_departments`, write
+ *    `departments.manage_departments`, membership changes
+ *    `departments.manage_members`
+ *  - user roles `users.manage_users`, restrictions
  *    `scopes.manage_user_restrictions`
- *  - `GET /rbac/users/{id}/effective-permissions/` → your own snapshot always;
- *    somebody else's requires `users.view_effective_permissions`
- *  - `POST /rbac/users/{id}/superuser/` → `system.manage_superusers` *and* an
- *    actor that is actually a superuser
- *  - `GET /rbac/roles/` → `roles.view_roles`, `GET /rbac/permissions/` →
- *    `permissions.view_permissions`
+ *  - effective permissions: self always, others `users.view_effective_permissions`
+ *  - superuser: `system.manage_superusers` *and* a superuser actor
  */
 import type { EffectivePermissions } from '@/features/auth/types';
-import { del, get, post, put, pruneParams } from '@/lib/api/client';
+import { del, get, patch, post, put, pruneParams } from '@/lib/api/client';
 import type { Paginated } from '@/lib/api/types';
+import type { AuditLog } from '@/features/audit/types';
 
 import type {
+  Department,
+  DepartmentInput,
+  DepartmentMembership,
   Permission,
+  PermissionInput,
+  Role,
+  RoleAssignedUser,
+  RoleInput,
+  RolePermissionGrant,
+  RolePermissionInput,
   RoleRef,
   ScopeRestriction,
   ScopeRestrictionInput,
@@ -31,11 +41,31 @@ export interface RoleListParams {
   search?: string;
   ordering?: string;
   is_active?: boolean;
+  is_system?: boolean;
 }
 
 export const rolesApi = {
   list: (params: RoleListParams = {}) =>
-    get<Paginated<RoleRef>>('/rbac/roles/', pruneParams({ ...params })),
+    get<Paginated<Role>>('/rbac/roles/', pruneParams({ ...params })),
+  get: (id: string) => get<Role>(`/rbac/roles/${id}/`),
+  create: (input: RoleInput) => post<Role>('/rbac/roles/', input),
+  update: (id: string, input: Partial<RoleInput>) =>
+    patch<Role>(`/rbac/roles/${id}/`, input),
+  remove: (id: string) => del<void>(`/rbac/roles/${id}/`),
+  activate: (id: string) => post<Role>(`/rbac/roles/${id}/activate/`),
+  deactivate: (id: string) => post<Role>(`/rbac/roles/${id}/deactivate/`),
+
+  /** GET returns the current grants; PUT replaces the whole set. */
+  permissions: (id: string) =>
+    get<RolePermissionGrant[]>(`/rbac/roles/${id}/permissions/`),
+  setPermissions: (id: string, permissions: RolePermissionInput[]) =>
+    put<RolePermissionGrant[]>(`/rbac/roles/${id}/permissions/`, { permissions }),
+
+  /** Active user assignments for this role. */
+  users: (id: string) => get<RoleAssignedUser[]>(`/rbac/roles/${id}/users/`),
+
+  /** Audit events for this role (max 200, newest first). */
+  history: (id: string) => get<AuditLog[]>(`/rbac/roles/${id}/history/`),
 };
 
 export interface PermissionListParams {
@@ -45,15 +75,61 @@ export interface PermissionListParams {
   ordering?: string;
   module?: string;
   is_active?: boolean;
+  is_system?: boolean;
 }
 
 export const permissionsApi = {
   list: (params: PermissionListParams = {}) =>
     get<Paginated<Permission>>('/rbac/permissions/', pruneParams({ ...params })),
+  get: (id: string) => get<Permission>(`/rbac/permissions/${id}/`),
+  create: (input: PermissionInput) => post<Permission>('/rbac/permissions/', input),
+  update: (id: string, input: Partial<PermissionInput>) =>
+    patch<Permission>(`/rbac/permissions/${id}/`, input),
+  remove: (id: string) => del<void>(`/rbac/permissions/${id}/`),
+  activate: (id: string) => post<Permission>(`/rbac/permissions/${id}/activate/`),
+  deactivate: (id: string) =>
+    post<Permission>(`/rbac/permissions/${id}/deactivate/`),
+};
+
+export interface DepartmentListParams {
+  page?: number;
+  page_size?: number;
+  search?: string;
+  is_active?: boolean;
+  is_production?: boolean;
+}
+
+export const departmentsApi = {
+  list: (params: DepartmentListParams = {}) =>
+    get<Paginated<Department>>('/rbac/departments/', pruneParams({ ...params })),
+  get: (id: string) => get<Department>(`/rbac/departments/${id}/`),
+  create: (input: DepartmentInput) =>
+    post<Department>('/rbac/departments/', input),
+  update: (id: string, input: Partial<DepartmentInput>) =>
+    patch<Department>(`/rbac/departments/${id}/`, input),
+  remove: (id: string) => del<void>(`/rbac/departments/${id}/`),
+
+  /** Members are a plain array (no pagination). */
+  members: (id: string, includeEnded = false) =>
+    get<DepartmentMembership[]>(
+      `/rbac/departments/${id}/members/`,
+      pruneParams({ include_ended: includeEnded ? 'true' : undefined }),
+    ),
+  addMember: (id: string, userId: string, isPrimary = false) =>
+    post<DepartmentMembership>(`/rbac/departments/${id}/members/`, {
+      user: userId,
+      is_primary: isPrimary,
+    }),
+  endMembership: (id: string, membershipId: string) =>
+    del<void>(`/rbac/departments/${id}/members/${membershipId}/`),
+  setPrimary: (id: string, membershipId: string) =>
+    post<DepartmentMembership>(
+      `/rbac/departments/${id}/members/${membershipId}/primary/`,
+    ),
 };
 
 export const userAccessApi = {
-  /** Plain array (no pagination); `include_revoked` keeps assignment history. */
+  /** Plain array; `include_revoked` keeps assignment history. */
   roles: (userId: string, includeRevoked = false) =>
     get<UserRoleAssignment[]>(
       `/rbac/users/${userId}/roles/`,
@@ -87,4 +163,14 @@ export const userAccessApi = {
 
   setSuperuser: (userId: string, enabled: boolean) =>
     post<SuperuserToggleResult>(`/rbac/users/${userId}/superuser/`, { enabled }),
+};
+
+/** Active roles for an assignee picker (narrower than the full role list). */
+export const assignableRolesApi = {
+  list: () =>
+    get<Paginated<Role>>('/rbac/roles/', {
+      page_size: 200,
+      is_active: true,
+      ordering: 'name',
+    }),
 };

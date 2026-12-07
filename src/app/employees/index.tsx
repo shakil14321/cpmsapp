@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { TextField } from '@/components/ui/text-field';
 import { Spacing } from '@/constants/theme';
+import { useSession } from '@/features/auth/session';
 import { useEmployees } from '@/features/employees/hooks';
 import type { Employee } from '@/features/employees/types';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
@@ -112,6 +113,7 @@ function EmployeeRow({ employee }: { employee: Employee }) {
 }
 
 function EmployeesList() {
+  const { can } = useSession();
   const [search, setSearch] = useState('');
   const [ordering, setOrdering] = useState(SORTS[0].value);
   const [page, setPage] = useState(1);
@@ -148,6 +150,12 @@ function EmployeesList() {
       <Stack.Screen options={{ title: 'Employees' }} />
 
       <View style={styles.toolbar}>
+        {can('employees.create_employee') ? (
+          <Button
+            label="New employee"
+            onPress={() => router.push('/employees/new' as Href)}
+          />
+        ) : null}
         <TextField
           label="Search"
           value={search}

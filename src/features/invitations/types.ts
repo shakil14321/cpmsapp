@@ -47,3 +47,9 @@ export interface InvitationListParams {
   status?: InvitationStatus;
   ordering?: string;
 }
+
+/** `GET/PATCH /invitations/settings/` — business-level invitation policy. */
+export interface InvitationSettings {
+  invitation_expiry_hours: number;
+  max_invitation_expiry_hours: number;
+}

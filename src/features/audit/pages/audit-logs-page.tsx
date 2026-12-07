@@ -60,7 +60,7 @@ export default function AuditLogsScreen() {
     <RequirePermission permissions={['audit_logs.view_logs']}>
       <FlatList
         data={logs}
-        keyExtractor={(item) => item.id}
+        keyExtractor={(item) => String(item.id)}
         renderItem={({ item }) => <AuditLogRow log={item} />}
         onRefresh={onRefresh}
         refreshing={false}

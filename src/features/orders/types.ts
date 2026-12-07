@@ -1,12 +1,13 @@
 /**
  * Order payload types.
  *
- * Mirrors `apps.orders.serializers.OrderSerializer` / `OrderImageSerializer`
- * and `apps.production.serializers.StatusUpdateSerializer`. The backend is the
- * authority for every derived value (statuses, overall status, assignees).
+ * Mirrors `apps.orders.serializers` and `apps.production.serializers`. The
+ * backend is the authority for every derived value (statuses, overall status,
+ * assignees, credits).
  */
 import type {
   DepartmentCode,
+  NoteDepartment,
   OverallStatus,
   ProductionStatus,
   UserRef,
@@ -65,6 +66,62 @@ export interface OrderListParams {
   overall_status?: OverallStatus;
   cutting_status?: ProductionStatus;
   operator_status?: ProductionStatus;
+}
+
+/** Explicit id set, or every order matching the active filters. */
+export type SelectionMode = 'ids' | 'matching';
+
+export interface SelectionResolveInput {
+  mode: SelectionMode;
+  ids?: string[];
+  excluded_ids?: string[];
+  include_ids?: boolean;
+}
+
+/** `apps.orders.serializers.OrderSelectionSerializer`. */
+export interface SelectionResolution {
+  mode: SelectionMode;
+  /** Authoritative, server-computed count. Never trust a client total. */
+  count: number;
+  ids: string[];
+  rejected_ids: string[];
+  truncated: boolean;
+}
+
+export interface BulkStatusInput {
+  selection: SelectionResolveInput;
+  department: DepartmentCode;
+  status: ProductionStatus;
+  note?: string;
+}
+
+export interface BulkAssignInput {
+  selection: SelectionResolveInput;
+  department: DepartmentCode;
+  employee_id: string;
+}
+
+export interface BulkFailure {
+  order_id: string;
+  detail: string;
+}
+
+export interface BulkStatusResult {
+  total: number;
+  updated: number;
+  /** Orders already at the requested status (accepted no-ops). */
+  unchanged: number;
+  /** Orders the caller could not act on; never silently ignored. */
+  skipped: number;
+  failures: BulkFailure[];
+}
+
+export interface BulkAssignResult {
+  total: number;
+  updated: number;
+  unchanged: number;
+  skipped: number;
+  failures: BulkFailure[];
 }
 
 /** `apps.production.serializers.StatusUpdateSerializer`. */
@@ -128,6 +185,14 @@ export interface CombinedOrderCreateInput {
   operator: string;
 }
 
+/** POST /orders/preview-image/ — renders a card without creating anything. */
+export interface ImagePreviewInput {
+  order_number: string;
+  original_image: UploadFile;
+  cutting_man: string;
+  operator: string;
+}
+
 /** One item the backend could not create; the rest of the batch still commits. */
 export interface BatchOrderFailure {
   /** Position in the submitted `order_numbers` / `images` arrays. */
@@ -139,7 +204,75 @@ export interface BatchOrderFailure {
 /** `apps.orders.serializers.BatchOrderCreateResultSerializer`. */
 export interface BatchOrderCreateResult {
   /** The single Task grouping this submission, or null when nothing succeeded. */
-  task: { id: string; task_number: string } | null;
+  task: TaskSummary | null;
   orders: Order[];
   failures: BatchOrderFailure[];
+}
+
+export interface TaskListParams {
+  page?: number;
+  page_size?: number;
+  search?: string;
+  ordering?: string;
+  creation_mode?: CreationMode;
+}
+
+export interface TaskSummary {
+  id: string;
+  task_number: string;
+  creation_mode: CreationMode;
+  order_count: number;
+  total_images: number;
+  aggregate_status: OverallStatus;
+  created_by: UserRef | null;
+  created_at: string;
+}
+
+export interface TaskDetails extends TaskSummary {
+  orders: Order[];
+}
+
+/** `apps.orders.serializers.AssignmentHistorySerializer`. */
+export interface AssignmentHistoryEntry {
+  id: number;
+  department: DepartmentCode;
+  previous_employee: UserRef | null;
+  new_employee: UserRef;
+  assigned_by: UserRef | null;
+  assigned_at: string;
+}
+
+/** `apps.production.serializers.ProductionStatusHistorySerializer`. */
+export interface StatusHistoryEntry {
+  id: number;
+  employee: UserRef;
+  department: DepartmentCode;
+  previous_status: ProductionStatus;
+  new_status: ProductionStatus;
+  note: string;
+  created_at: string;
+}
+
+/** `apps.production.serializers.OrderNoteSerializer`. */
+export interface OrderNote {
+  id: string;
+  author: UserRef;
+  department: NoteDepartment;
+  body: string;
+  created_at: string;
+}
+
+export interface NoteCreateInput {
+  department: NoteDepartment;
+  body: string;
+}
+
+export interface AssignInput {
+  department: DepartmentCode;
+  employee_id: string;
+}
+
+export interface OrderUpdateInput {
+  order_number?: string;
+  original_image?: UploadFile;
 }

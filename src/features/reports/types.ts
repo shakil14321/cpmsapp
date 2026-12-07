@@ -1,4 +1,9 @@
-import type { OverallStatus } from '@/lib/api/types';
+import type {
+  OverallStatus,
+  PeriodType,
+  ProductionStatus,
+  UserRef,
+} from '@/lib/api/types';
 
 /** `GET /reports/dashboard/` — DashboardView response. */
 export interface DashboardReport {
@@ -27,8 +32,42 @@ export interface RecentOrder {
 /** `GET /reports/production/` — ProductionReportView response. */
 export interface ProductionReport {
   total_orders: number;
-  cutting: Record<string, number>;
-  operator: Record<string, number>;
+  cutting: Partial<Record<ProductionStatus, number>>;
+  operator: Partial<Record<ProductionStatus, number>>;
   completed_orders: number;
   completion_rate_percent: number;
+}
+
+/** `GET /reports/employees/` */
+export interface EmployeePerformanceRow {
+  employee: {
+    id: string;
+    full_name: string;
+    employee_code: string;
+    role: string | null;
+    roles: string[];
+    is_active: boolean;
+  };
+  cutting_assigned: number;
+  operator_assigned: number;
+  completion_credits: number;
+}
+
+/** `GET /reports/targets/` */
+export interface TargetAchievementRow {
+  target_id: string;
+  employee: Pick<UserRef, 'id' | 'full_name' | 'employee_code'>;
+  department: string;
+  period_type: PeriodType;
+  start_date: string;
+  end_date: string;
+  target_count: number;
+  achieved: number;
+  achievement_percent: number;
+}
+
+/** Report endpoints use limit/offset paging (max limit 500), not page numbers. */
+export interface ReportWindow {
+  limit?: number;
+  offset?: number;
 }

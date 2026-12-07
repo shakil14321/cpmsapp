@@ -1,27 +1,30 @@
-import type { Paginated } from '@/lib/api/types';
-
-/** Mirrors `apps.audit.serializers.AuditLogSerializer`. */
+/**
+ * Read serializers for the audit trail.
+ *
+ * Audit rows are append-only: the API exposes list/retrieve only, so the UI has
+ * no edit or delete affordances anywhere.
+ */
 export interface AuditLog {
-  id: string;
+  id: number;
   actor_id: string | null;
-  actor_label: string | null;
+  actor_label: string;
   action: string;
-  target_type: string | null;
-  target_id: string | null;
-  before: unknown | null;
-  after: unknown | null;
-  metadata: unknown | null;
+  target_type: string;
+  target_id: string;
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown> | null;
+  metadata: Record<string, unknown> | null;
   request_id: string | null;
   created_at: string;
 }
 
-/** Query parameters for `GET /api/v1/audit-logs/`. */
+/** Query parameters for `GET /audit-logs/`. */
 export interface AuditListParams {
   page?: number;
   page_size?: number;
+  search?: string;
   ordering?: string;
   action?: string;
   target_type?: string;
   actor?: string;
-  request_id?: string;
 }

@@ -9,10 +9,16 @@ import type {
 } from './types';
 
 export const authApi = {
-  /** POST /auth/login/ — accepts an email address (or username). */
+  /**
+   * POST /auth/login/ — accepts an email address or a username.
+   *
+   * The serializer reads `email` first and falls back to `username`; sending
+   * both keeps the identifier in one field while supporting either login form.
+   */
   login: (identifier: string, password: string) =>
     post<LoginResponse>('/auth/login/', {
       email: identifier,
+      username: identifier,
       password,
     }),
 

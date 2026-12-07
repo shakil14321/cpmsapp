@@ -1,5 +1,15 @@
+import { Image } from 'expo-image';
+import * as ImagePicker from 'expo-image-picker';
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import {
+  Alert,
+  Pressable,
+  ScrollView,
+  Share,
+  StyleSheet,
+  View,
+} from 'react-native';
 
 import { LoadingView, StateView } from '@/components/feedback/screen-states';
 import { AuthenticatedImage } from '@/components/shared/authenticated-image';
@@ -10,76 +20,190 @@ import {
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { ModalSheet } from '@/components/ui/modal-sheet';
+import { TextField } from '@/components/ui/text-field';
 import { Spacing } from '@/constants/theme';
 import { useSession } from '@/features/auth/session';
-import { CompleteButton } from '@/features/orders/components/complete-button';
-import { useOrder } from '@/features/orders/hooks';
-import type { Order } from '@/features/orders/types';
-import { departmentStatus } from '@/features/orders/utils';
-import { errorMessage } from '@/lib/api/errors';
-import type { DepartmentCode, UserRef } from '@/lib/api/types';
+import { AssignOrderDialog } from '@/features/orders/components/assign-order-dialog';
+import { OrderActivity } from '@/features/orders/components/order-activity';
+import { StatusUpdateDialog } from '@/features/orders/components/status-dialog';
+import {
+  useAddOrderImages,
+  useDeleteOrderImage,
+  useOrder,
+  useReplaceOrderImage,
+  useUpdateOrder,
+} from '@/features/orders/hooks';
+import { downloadAuthenticatedMedia } from '@/features/orders/api';
+import { ORDER_NUMBER_MAX_LENGTH, ORDER_NUMBER_PATTERN } from '@/features/orders/batch';
+import { toUploadFile } from '@/features/orders/upload';
+import type { Order, OrderImage, UploadFile } from '@/features/orders/types';
+import { departmentStatus, myDepartments } from '@/features/orders/utils';
+import { useTheme } from '@/hooks/use-theme';
+import { errorMessage, errorSummary } from '@/lib/api/errors';
+import type { DepartmentCode } from '@/lib/api/types';
 import { formatDate, humanize } from '@/lib/utils/format';
 
-function PersonLine({ label, person }: { label: string; person: UserRef | null }) {
-  return (
-    <View style={styles.departmentInfo}>
-      <ThemedText type="small" themeColor="textSecondary">
-        {label}
-      </ThemedText>
-      <ThemedText type="smallBold" numberOfLines={1}>
-        {person ? person.full_name : 'Unassigned'}
-      </ThemedText>
-      {person ? (
-        <ThemedText type="small" themeColor="textSecondary">
-          {person.employee_code}
-        </ThemedText>
-      ) : null}
-    </View>
-  );
-}
-
-function DepartmentBlock({
-  order,
-  department,
+function PersonLine({
+  label,
+  person,
+  status,
+  canAssign,
   canAct,
+  onAssign,
+  onStatus,
 }: {
-  order: Order;
-  department: DepartmentCode;
+  label: string;
+  person: Order['cutting_man'];
+  status: ReturnType<typeof departmentStatus>;
+  canAssign: boolean;
   canAct: boolean;
+  onAssign: () => void;
+  onStatus: () => void;
 }) {
-  const label = department === 'CUTTING' ? 'Cutting' : 'Operator';
-  const person = department === 'CUTTING' ? order.cutting_man : order.operator;
-
   return (
     <View style={styles.departmentRow}>
-      <PersonLine label={label} person={person} />
-      <View style={styles.departmentAction}>
-        <ProductionStatusBadge status={departmentStatus(order, department)} />
-        {canAct ? <CompleteButton order={order} department={department} /> : null}
+      <View style={styles.departmentInfo}>
+        <ThemedText type="small" themeColor="textSecondary">
+          {label}
+        </ThemedText>
+        <ThemedText type="smallBold" numberOfLines={1}>
+          {person ? person.full_name : 'Unassigned'}
+        </ThemedText>
+        {person ? (
+          <ThemedText type="small" themeColor="textSecondary">
+            {person.employee_code}
+          </ThemedText>
+        ) : null}
+        <ProductionStatusBadge status={status} />
+      </View>
+      <View style={styles.departmentActions}>
+        {canAssign ? (
+          <Button
+            label={person ? 'Reassign' : 'Assign'}
+            variant="secondary"
+            onPress={onAssign}
+          />
+        ) : null}
+        {canAct && person ? (
+          <Button label="Update status" onPress={onStatus} />
+        ) : null}
       </View>
     </View>
   );
 }
 
-function MetaRow({ label, value }: { label: string; value: string }) {
+function ImageTile({
+  image,
+  orderNumber,
+  canEdit,
+  canDelete,
+  onReplace,
+  onDelete,
+}: {
+  image: OrderImage;
+  orderNumber: string;
+  canEdit: boolean;
+  canDelete: boolean;
+  onReplace: () => void;
+  onDelete: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+
+  const save = async (kind: 'original' | 'generated') => {
+    const url = kind === 'original' ? image.original_image : image.generated_image;
+    if (!url) return;
+    setBusy(true);
+    try {
+      const filename = `${orderNumber}-${image.position + 1}-${kind}.png`;
+      const local = await downloadAuthenticatedMedia(url, filename);
+      await Share.share({
+        url: local,
+        message: `Downloaded ${filename}`,
+        title: filename,
+      });
+    } catch (error) {
+      Alert.alert('Could not save image', errorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
-    <View style={styles.metaRow}>
-      <ThemedText type="small" themeColor="textSecondary">
-        {label}
+    <View style={styles.imageCard}>
+      <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+        Image {image.position + 1}
+        {image.original_filename ? ` · ${image.original_filename}` : ''}
       </ThemedText>
-      <ThemedText type="smallBold" numberOfLines={1} style={styles.metaValue}>
-        {value}
-      </ThemedText>
+      <View style={styles.imagePair}>
+        <View style={styles.imageColumn}>
+          <AuthenticatedImage
+            src={image.original_image}
+            style={styles.imageThumbWide}
+            contentFit="contain"
+            accessibilityLabel={`Original image ${image.position + 1} for ${orderNumber}`}
+          />
+          <ThemedText type="small" themeColor="textSecondary">
+            Original
+          </ThemedText>
+          <Button
+            label={busy ? 'Saving…' : 'Save'}
+            variant="ghost"
+            disabled={!image.original_image || busy}
+            onPress={() => void save('original')}
+          />
+        </View>
+        <View style={styles.imageColumn}>
+          <AuthenticatedImage
+            src={image.generated_image}
+            style={styles.imageThumbWide}
+            contentFit="contain"
+            accessibilityLabel={`Generated image ${image.position + 1} for ${orderNumber}`}
+          />
+          <ThemedText type="small" themeColor="textSecondary">
+            Generated
+          </ThemedText>
+          <Button
+            label={busy ? 'Saving…' : 'Save'}
+            variant="ghost"
+            disabled={!image.generated_image || busy}
+            onPress={() => void save('generated')}
+          />
+        </View>
+      </View>
+      {canEdit ? (
+        <View style={styles.imageActions}>
+          <Button label="Replace" variant="secondary" onPress={onReplace} />
+          {canDelete ? (
+            <Button label="Delete" variant="danger" onPress={onDelete} />
+          ) : null}
+        </View>
+      ) : null}
     </View>
   );
 }
 
 function OrderDetails({ order }: { order: Order }) {
+  const theme = useTheme();
   const { user, can, hasScope } = useSession();
+  const update = useUpdateOrder(order.id);
+  const addImages = useAddOrderImages(order.id);
+  const replaceImage = useReplaceOrderImage(order.id);
+  const deleteImage = useDeleteOrderImage(order.id);
 
-  // Administrators hold `production.update_status` at scope ALL and may act on
-  // either department; employees only on the department they are assigned to.
-  // The backend re-checks both cases and answers 403 otherwise.
+  const [assignDept, setAssignDept] = useState<DepartmentCode | null>(null);
+  const [statusDept, setStatusDept] = useState<DepartmentCode | null>(null);
+  const [editOpen, setEditOpen] = useState(false);
+  const [number, setNumber] = useState(order.order_number);
+  const [replacement, setReplacement] = useState<UploadFile | null>(null);
+  const [editError, setEditError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setNumber(order.order_number);
+    setReplacement(null);
+    setEditError(null);
+  }, [order.order_number]);
+
   const canUpdate = can('production.update_status');
   const adminScope = hasScope('production.update_status', 'ALL');
   const canActOn = (department: DepartmentCode) =>
@@ -88,16 +212,135 @@ function OrderDetails({ order }: { order: Order }) {
       (department === 'CUTTING'
         ? order.cutting_man?.id === user?.id
         : order.operator?.id === user?.id));
+  const canAssign = can('orders.assign_order');
+  const canEdit = can('orders.edit_order');
+  const assigned = myDepartments(order, user?.id);
 
-  const heroImage = order.generated_image ?? order.original_image;
-  const images = order.images;
+  const images: OrderImage[] =
+    order.images.length > 0
+      ? order.images
+      : order.original_image
+        ? [
+            {
+              id: 'legacy',
+              position: 0,
+              original_filename: '',
+              original_image: order.original_image,
+              generated_image: order.generated_image,
+              created_at: order.created_at,
+            },
+          ]
+        : [];
+
+  const pickImages = async (mode: 'add' | 'replace', imageId?: string) => {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      Alert.alert('Permission required', 'Allow photo access to manage order images.');
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsMultipleSelection: mode === 'add',
+      selectionLimit: mode === 'add' ? 20 : 1,
+      quality: 1,
+    });
+    if (result.canceled || result.assets.length === 0) return;
+    const files = result.assets.map(toUploadFile);
+
+    if (mode === 'replace' && imageId) {
+      replaceImage.mutate(
+        { imageId, file: files[0]! },
+        {
+          onSuccess: () => Alert.alert('Image replaced', 'Its card was regenerated.'),
+          onError: (error) => Alert.alert('Could not replace image', errorSummary(error)),
+        },
+      );
+      return;
+    }
+
+    addImages.mutate(files, {
+      onSuccess: () =>
+        Alert.alert(
+          'Images added',
+          `${files.length} image${files.length === 1 ? '' : 's'} added to this order.`,
+        ),
+      onError: (error) => Alert.alert('Could not add images', errorSummary(error)),
+    });
+  };
+
+  const confirmDelete = (image: OrderImage) => {
+    Alert.alert(
+      'Delete this image?',
+      'The generated card and its original are removed from this order. The last remaining image cannot be deleted.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () =>
+            deleteImage.mutate(image.id, {
+              onSuccess: () => Alert.alert('Image deleted', 'The order was updated.'),
+              onError: (error) => Alert.alert('Could not delete image', errorSummary(error)),
+            }),
+        },
+      ],
+    );
+  };
+
+  const saveEdit = () => {
+    setEditError(null);
+    const trimmed = number.trim();
+    if (!trimmed) {
+      setEditError('Order number is required.');
+      return;
+    }
+    if (
+      trimmed.length > ORDER_NUMBER_MAX_LENGTH ||
+      !ORDER_NUMBER_PATTERN.test(trimmed)
+    ) {
+      setEditError(
+        'Use letters, digits, spaces, hyphens or underscores, starting with a letter or digit (max 64 characters).',
+      );
+      return;
+    }
+    update.mutate(
+      {
+        order_number: trimmed,
+        ...(replacement ? { original_image: replacement } : {}),
+      },
+      {
+        onSuccess: () => {
+          setEditOpen(false);
+          Alert.alert(
+            'Order updated',
+            replacement
+              ? 'The first image was replaced and its card regenerated.'
+              : 'The order number was updated and every generated card regenerated.',
+          );
+        },
+        onError: (error) => setEditError(errorSummary(error)),
+      },
+    );
+  };
+
+  const chooseReplacement = async () => {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) return;
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsMultipleSelection: false,
+      quality: 1,
+    });
+    if (result.canceled || result.assets.length === 0) return;
+    setReplacement(toUploadFile(result.assets[0]!));
+  };
 
   return (
-    <ScrollView contentContainerStyle={styles.scrollContent}>
+    <ScrollView contentContainerStyle={styles.content}>
       <Stack.Screen options={{ title: order.order_number }} />
 
       <AuthenticatedImage
-        src={heroImage}
+        src={order.generated_image ?? order.original_image}
         version={order.updated_at}
         style={styles.hero}
         contentFit="contain"
@@ -113,79 +356,184 @@ function OrderDetails({ order }: { order: Order }) {
         </View>
         <ThemedText type="small" themeColor="textSecondary">
           {order.image_count} image{order.image_count === 1 ? '' : 's'} · created{' '}
-          {formatDate(order.created_at)}
+          {formatDate(order.created_at)} by {order.created_by?.full_name ?? '—'}
         </ThemedText>
+        {canEdit ? (
+          <Button
+            label="Edit order number / first image"
+            variant="secondary"
+            onPress={() => setEditOpen(true)}
+          />
+        ) : null}
       </Card>
 
       <Card style={styles.card}>
-        <ThemedText type="smallBold">Production status</ThemedText>
+        <View style={styles.sectionHeader}>
+          <ThemedText type="smallBold">Order images</ThemedText>
+          {canEdit ? (
+            <Button label="Add images" variant="secondary" onPress={() => void pickImages('add')} />
+          ) : null}
+        </View>
         <ThemedText type="small" themeColor="textSecondary">
-          Each department is credited separately. Only the assigned employee (or
-          an administrator) can complete a department.
+          Served through permission-checked endpoints. Each generated card is
+          downloadable on its own.
         </ThemedText>
-        <DepartmentBlock
-          order={order}
-          department="CUTTING"
-          canAct={canActOn('CUTTING')}
-        />
-        <DepartmentBlock
-          order={order}
-          department="OPERATOR"
-          canAct={canActOn('OPERATOR')}
-        />
+        {images.length === 0 ? (
+          <ThemedText type="small" themeColor="textSecondary">
+            This order has no images.
+          </ThemedText>
+        ) : (
+          images.map((image) => (
+            <ImageTile
+              key={image.id}
+              image={image}
+              orderNumber={order.order_number}
+              canEdit={canEdit && image.id !== 'legacy'}
+              canDelete={canEdit && images.length > 1 && image.id !== 'legacy'}
+              onReplace={() => void pickImages('replace', image.id)}
+              onDelete={() => confirmDelete(image)}
+            />
+          ))
+        )}
       </Card>
 
-      {images.length > 1 ? (
-        <Card style={styles.card}>
-          <ThemedText type="smallBold">Images</ThemedText>
-          {images.map((image) => (
-            <View key={image.id} style={styles.imageRow}>
-              <AuthenticatedImage
-                src={image.generated_image ?? image.original_image}
-                style={styles.imageThumb}
-                accessibilityLabel={`${order.order_number} image ${image.position + 1}`}
-              />
-              <View style={styles.imageInfo}>
-                <ThemedText type="small" numberOfLines={1}>
-                  {image.original_filename || `Image ${image.position + 1}`}
-                </ThemedText>
-                <ThemedText type="small" themeColor="textSecondary">
-                  Position {image.position + 1} · {formatDate(image.created_at)}
-                </ThemedText>
-              </View>
-            </View>
-          ))}
-        </Card>
-      ) : null}
+      <Card style={styles.card}>
+        <ThemedText type="smallBold">Assignments & department status</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          Each department advances independently; the overall status is derived
+          from both. Reassignment keeps the department status and credit.
+        </ThemedText>
+        <PersonLine
+          label="Cutting Man"
+          person={order.cutting_man}
+          status={departmentStatus(order, 'CUTTING')}
+          canAssign={canAssign}
+          canAct={canActOn('CUTTING')}
+          onAssign={() => setAssignDept('CUTTING')}
+          onStatus={() => setStatusDept('CUTTING')}
+        />
+        <PersonLine
+          label="Operator"
+          person={order.operator}
+          status={departmentStatus(order, 'OPERATOR')}
+          canAssign={canAssign}
+          canAct={canActOn('OPERATOR')}
+          onAssign={() => setAssignDept('OPERATOR')}
+          onStatus={() => setStatusDept('OPERATOR')}
+        />
+        {!canAssign && assigned.length === 0 ? (
+          <ThemedText type="small" themeColor="textSecondary">
+            You have read-only access to this order. Status changes and
+            reassignment are restricted to the assigned employee and
+            administrators.
+          </ThemedText>
+        ) : null}
+      </Card>
+
+      <Card style={styles.card}>
+        <ThemedText type="smallBold">Activity</ThemedText>
+        <OrderActivity orderId={order.id} />
+      </Card>
 
       <Card style={styles.card}>
         <ThemedText type="smallBold">Details</ThemedText>
-        <MetaRow
-          label="Created by"
-          value={order.created_by?.full_name ?? '—'}
-        />
-        <MetaRow label="Created" value={formatDate(order.created_at)} />
-        <MetaRow label="Last updated" value={formatDate(order.updated_at)} />
-        <MetaRow
-          label="Cutting status"
-          value={humanize(order.cutting_status)}
-        />
-        <MetaRow
-          label="Operator status"
-          value={humanize(order.operator_status)}
-        />
-        <MetaRow label="Task" value={order.task ?? '—'} />
+        <View style={styles.metaRow}>
+          <ThemedText type="small" themeColor="textSecondary">Created</ThemedText>
+          <ThemedText type="smallBold">{formatDate(order.created_at)}</ThemedText>
+        </View>
+        <View style={styles.metaRow}>
+          <ThemedText type="small" themeColor="textSecondary">Last updated</ThemedText>
+          <ThemedText type="smallBold">{formatDate(order.updated_at)}</ThemedText>
+        </View>
+        <View style={styles.metaRow}>
+          <ThemedText type="small" themeColor="textSecondary">Cutting status</ThemedText>
+          <ThemedText type="smallBold">{humanize(order.cutting_status)}</ThemedText>
+        </View>
+        <View style={styles.metaRow}>
+          <ThemedText type="small" themeColor="textSecondary">Operator status</ThemedText>
+          <ThemedText type="smallBold">{humanize(order.operator_status)}</ThemedText>
+        </View>
+        <View style={styles.metaRow}>
+          <ThemedText type="small" themeColor="textSecondary">Task</ThemedText>
+          <ThemedText type="smallBold" numberOfLines={1} style={styles.metaValue}>
+            {order.task ?? '—'}
+          </ThemedText>
+        </View>
       </Card>
+
+      {assignDept ? (
+        <AssignOrderDialog
+          visible
+          onClose={() => setAssignDept(null)}
+          orderId={order.id}
+          orderNumber={order.order_number}
+          department={assignDept}
+          current={assignDept === 'CUTTING' ? order.cutting_man : order.operator}
+        />
+      ) : null}
+
+      {statusDept ? (
+        <StatusUpdateDialog
+          visible
+          onClose={() => setStatusDept(null)}
+          order={order}
+          department={statusDept}
+        />
+      ) : null}
+
+      <ModalSheet
+        visible={editOpen}
+        title="Edit order"
+        description="Replacing the first image regenerates its card. Statuses are never edited here."
+        onClose={() => setEditOpen(false)}
+        footer={
+          <>
+            {editError ? (
+              <ThemedText type="small" style={styles.error}>
+                {editError}
+              </ThemedText>
+            ) : null}
+            <Button
+              label={update.isPending ? 'Saving…' : 'Save changes'}
+              loading={update.isPending}
+              onPress={saveEdit}
+            />
+          </>
+        }
+      >
+        <TextField
+          label="Order number"
+          value={number}
+          onChangeText={setNumber}
+          autoCapitalize="characters"
+          autoCorrect={false}
+        />
+        <Button
+          label={replacement ? `Selected: ${replacement.name}` : 'Choose replacement first image'}
+          variant="secondary"
+          onPress={() => void chooseReplacement()}
+        />
+        {replacement ? (
+          <Pressable onPress={() => setReplacement(null)} accessibilityRole="button">
+            <ThemedText type="small" style={[styles.error, { color: theme.textSecondary }]}>
+              Remove selected replacement
+            </ThemedText>
+          </Pressable>
+        ) : null}
+        <ThemedText type="small" themeColor="textSecondary">
+          Changing the number regenerates every card. Adding images extends this
+          same order and never creates another one.
+        </ThemedText>
+      </ModalSheet>
     </ScrollView>
   );
 }
 
 /**
- * Order detail — read view plus per-department completion.
+ * Order detail — read view plus image, assignment, status and activity actions.
  *
  * The record is fetched through `GET /orders/{id}/`, which already respects the
- * caller's order scope: an order outside it answers 404, rendered as a
- * not-found state rather than an empty screen.
+ * caller's scope: an order outside it answers 404, rendered as a not-found state.
  */
 export default function OrderDetailsScreen() {
   const params = useLocalSearchParams();
@@ -229,7 +577,7 @@ export default function OrderDetailsScreen() {
 }
 
 const styles = StyleSheet.create({
-  scrollContent: {
+  content: {
     padding: Spacing.three,
     gap: Spacing.three,
     paddingBottom: Spacing.six,
@@ -255,37 +603,50 @@ const styles = StyleSheet.create({
     lineHeight: 26,
     fontWeight: '700',
   },
-  departmentRow: {
+  sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: Spacing.three,
+    gap: Spacing.two,
+  },
+  departmentRow: {
+    gap: Spacing.two,
     borderRadius: Spacing.two,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'rgba(128,128,128,0.35)',
     padding: Spacing.three,
   },
   departmentInfo: {
-    flex: 1,
     gap: 2,
   },
-  departmentAction: {
-    alignItems: 'flex-end',
+  departmentActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.two,
+  },
+  imageCard: {
+    gap: Spacing.two,
+    borderRadius: Spacing.two,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(128,128,128,0.35)',
+    padding: Spacing.two,
+  },
+  imagePair: {
+    flexDirection: 'row',
+    gap: Spacing.two,
+  },
+  imageColumn: {
+    flex: 1,
     gap: Spacing.one,
   },
-  imageRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.three,
-  },
-  imageThumb: {
-    width: 56,
-    height: 56,
+  imageThumbWide: {
+    width: '100%',
+    aspectRatio: 4 / 3,
     borderRadius: Spacing.two,
   },
-  imageInfo: {
-    flex: 1,
-    gap: 2,
+  imageActions: {
+    flexDirection: 'row',
+    gap: Spacing.two,
   },
   metaRow: {
     flexDirection: 'row',
@@ -296,6 +657,9 @@ const styles = StyleSheet.create({
   metaValue: {
     flex: 1,
     textAlign: 'right',
+  },
+  error: {
+    color: '#DC2626',
   },
   retry: {
     marginTop: Spacing.two,
