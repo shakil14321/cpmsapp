@@ -139,6 +139,7 @@ function ImageTile({
         <View style={styles.imageColumn}>
           <AuthenticatedImage
             src={image.original_image}
+            version={image.updated_at}
             style={styles.imageThumbWide}
             contentFit="contain"
             accessibilityLabel={`Original image ${image.position + 1} for ${orderNumber}`}
@@ -156,6 +157,7 @@ function ImageTile({
         <View style={styles.imageColumn}>
           <AuthenticatedImage
             src={image.generated_image}
+            version={image.updated_at}
             style={styles.imageThumbWide}
             contentFit="contain"
             accessibilityLabel={`Generated image ${image.position + 1} for ${orderNumber}`}
@@ -228,6 +230,7 @@ function OrderDetails({ order }: { order: Order }) {
               original_image: order.original_image,
               generated_image: order.generated_image,
               created_at: order.created_at,
+              updated_at: order.updated_at,
             },
           ]
         : [];

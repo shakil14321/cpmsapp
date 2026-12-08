@@ -26,6 +26,7 @@ import { fetch as expoFetch } from 'expo/fetch';
 
 import { config } from './config';
 import { ApiError, normalizeError } from './errors';
+import { resolveMediaUrlFor } from './media-url';
 import { tokenStore } from './tokens';
 
 const baseConfig: AxiosRequestConfig = {
@@ -202,15 +203,14 @@ export async function del<T = void>(
 /**
  * Resolve a media link to a full request URL.
  *
- * Serializers return either an absolute URL or a versioned path such as
- * `/api/v1/orders/{id}/original-image/`. Absolute paths already contain the
- * base prefix, so `baseURL` must not be prepended again — and on native a
- * leading-slash path has no origin, so it is resolved against `apiOrigin`.
+ * Serializers embed the origin they were called with — the request `Host` — and
+ * a phone cannot necessarily route to it (loopback, proxy-rewritten host, LAN
+ * IP, `http://` on a release build). Internal `/api` paths are therefore rebased
+ * onto this device's configured API origin; external hosts (a future CDN) are
+ * preserved verbatim. The policy lives in `media-url.ts`.
  */
 export function resolveMediaUrl(url: string): string {
-  if (!url.startsWith('/')) return url; // Already an absolute http(s) URL.
-  if (config.apiOrigin) return `${config.apiOrigin}${url}`;
-  return url; // Relative base (web only): resolve against the document origin.
+  return resolveMediaUrlFor(url, config);
 }
 
 /**
@@ -228,7 +228,11 @@ export function resolveMediaUrl(url: string): string {
  * Concurrent requests for the same URL share one download.
  */
 const mediaInflight = new Map<string, Promise<string>>();
+/** Last successfully downloaded file per resolved URL, for offline fallback. */
+const mediaCache = new Map<string, string>();
 const MEDIA_DIR_NAME = 'poms-media';
+/** `expo/fetch` does not honour the axios timeout, so media gets its own. */
+const MEDIA_TIMEOUT_MS = 30_000;
 
 const MIME_EXTENSIONS: Record<string, string> = {
   'image/png': '.png',
@@ -236,6 +240,9 @@ const MIME_EXTENSIONS: Record<string, string> = {
   'image/webp': '.webp',
   'image/gif': '.gif',
 };
+
+/** Every extension the cache may have used, for lookup after a restart. */
+const CACHE_EXTENSIONS = ['.png', '.jpg', '.webp', '.gif'];
 
 /** Stable FNV-1a hash → filesystem-safe cache file name. */
 function cacheKeyFor(url: string): string {
@@ -253,46 +260,159 @@ function mediaDirectory(): Directory {
   return dir;
 }
 
+/**
+ * User-facing message for a media HTTP status.
+ *
+ * The image component derives a distinguishable state (session expired / no
+ * access / not found / network / server) from the status of the thrown
+ * `ApiError`; the wording here is the message carried alongside it.
+ */
+function mediaMessageForStatus(status: number): string {
+  switch (status) {
+    case 0:
+      return 'The server could not be reached. Check your connection and try again.';
+    case 401:
+      return 'Your session has expired. Please sign in again.';
+    case 403:
+      return 'You do not have permission to view this image.';
+    case 404:
+      return 'This image is no longer available.';
+    case 429:
+      return 'Too many requests. Please wait a moment and try again.';
+    default:
+      return status >= 500
+        ? 'The server could not deliver this image. Please try again.'
+        : 'The image could not be loaded.';
+  }
+}
+
+function mediaFailure(status: number, message?: string): ApiError {
+  return new ApiError({
+    message: message ?? mediaMessageForStatus(status),
+    status,
+    isNetworkError: status === 0,
+  });
+}
+
+/** A previously downloaded copy of `key`, if the file is still on disk. */
+function cachedMediaUri(directory: Directory, key: string): string | null {
+  const remembered = mediaCache.get(key);
+  if (remembered) {
+    try {
+      if (new File(remembered).exists) return remembered;
+    } catch {
+      // Purged or unreadable: fall through to a fresh disk scan.
+    }
+    mediaCache.delete(key);
+  }
+  const name = cacheKeyFor(key);
+  for (const extension of CACHE_EXTENSIONS) {
+    const candidate = new File(directory, `${name}${extension}`);
+    if (candidate.exists) {
+      mediaCache.set(key, candidate.uri);
+      return candidate.uri;
+    }
+  }
+  return null;
+}
+
+/**
+ * Download one authenticated image into the FileSystem cache.
+ *
+ * Failure handling:
+ *  - 401 refreshes the access token once (single-flight in the shared client)
+ *    and retries; a second 401 ends the session.
+ *  - 403 / 404 / 5xx become typed `ApiError`s with the status preserved.
+ *  - Transport failures and the 30 s timeout become status 0 (network).
+ *  - A previously cached copy is served when the network or the server fails,
+ *    so a transient outage never replaces a valid image with an error.
+ */
 async function downloadAuthenticatedImage(url: string): Promise<string> {
   const target = resolveMediaUrl(url);
-  const dir = mediaDirectory();
+  const directory = mediaDirectory();
 
   const requestImage = async (attempt: number): Promise<string> => {
     await tokenStore.ready();
     const token = tokenStore.access;
-    const response = await expoFetch(target, {
-      headers: token
-        ? { Authorization: `Bearer ${token}`, Accept: 'image/*' }
-        : { Accept: 'image/*' },
-    });
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), MEDIA_TIMEOUT_MS);
 
-    if (response.status === 401 && attempt === 0 && tokenStore.refresh) {
-      // Access token expired mid-session: refresh once and retry.
-      await forceRefreshAccessToken();
-      return requestImage(attempt + 1);
-    }
-    if (!response.ok) {
-      throw new ApiError({
-        message:
-          response.status === 403
-            ? 'You do not have permission to view this image.'
-            : 'The image could not be loaded.',
-        status: response.status,
-      });
-    }
+    try {
+      let response: Awaited<ReturnType<typeof expoFetch>>;
+      try {
+        response = await expoFetch(target, {
+          // Order images are streamed by FileResponse/HttpResponse endpoints, so
+          // the Accept header does not describe the body. `*/*` keeps the
+          // request acceptable to Django's content negotiation; `image/*` only
+          // works on backends that opt out of renderer negotiation (MIFix.md).
+          headers: token
+            ? { Authorization: `Bearer ${token}`, Accept: '*/*' }
+            : { Accept: '*/*' },
+          signal: controller.signal,
+        });
+      } catch {
+        throw mediaFailure(
+          0,
+          controller.signal.aborted
+            ? 'The image request timed out. Please try again.'
+            : undefined,
+        );
+      }
 
-    const contentType = (response.headers.get('content-type') ?? '')
-      .split(';')[0]
-      ?.trim()
-      .toLowerCase();
-    const extension =
-      (contentType ? MIME_EXTENSIONS[contentType] : undefined) ?? '.jpg';
-    const file = new File(dir, `${cacheKeyFor(url)}${extension}`);
-    await file.write(await response.bytes());
-    return file.uri;
+      if (response.status === 401) {
+        if (attempt === 0 && tokenStore.refresh) {
+          try {
+            await forceRefreshAccessToken();
+          } catch {
+            expireSession();
+            throw mediaFailure(401);
+          }
+          return requestImage(attempt + 1);
+        }
+        expireSession();
+        throw mediaFailure(401);
+      }
+
+      if (!response.ok) throw mediaFailure(response.status);
+
+      const contentType = (response.headers.get('content-type') ?? '')
+        .split(';')[0]
+        ?.trim()
+        .toLowerCase();
+      const extension =
+        (contentType ? MIME_EXTENSIONS[contentType] : undefined) ?? '.jpg';
+
+      let bytes: Uint8Array;
+      try {
+        bytes = await response.bytes();
+      } catch {
+        throw mediaFailure(0);
+      }
+
+      const file = new File(directory, `${cacheKeyFor(target)}${extension}`);
+      try {
+        await file.write(bytes);
+      } catch {
+        throw mediaFailure(0, 'The image could not be stored on this device.');
+      }
+      mediaCache.set(target, file.uri);
+      return file.uri;
+    } finally {
+      clearTimeout(timer);
+    }
   };
 
-  return requestImage(0);
+  try {
+    return await requestImage(0);
+  } catch (error) {
+    const apiError = normalizeError(error);
+    // Keep the last good image for outages; never for an authorization change.
+    if (apiError.status === 0 || apiError.status >= 500) {
+      const cached = cachedMediaUri(directory, target);
+      if (cached) return cached;
+    }
+    throw apiError;
+  }
 }
 
 export function fetchAuthenticatedImage(url: string): Promise<string> {

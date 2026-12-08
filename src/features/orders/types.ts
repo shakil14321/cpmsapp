@@ -24,6 +24,11 @@ export interface OrderImage {
   original_image: string | null;
   generated_image: string | null;
   created_at: string;
+  /**
+   * Changes when this image's original or generated card is replaced, so it is
+   * the per-image cache-busting version for `AuthenticatedImage`.
+   */
+  updated_at: string;
 }
 
 /** `apps.orders.serializers.OrderSerializer` (read-only). */

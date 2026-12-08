@@ -157,6 +157,20 @@ function resolveApiOrigin(baseUrl: string): string {
   return '';
 }
 
+/**
+ * Path prefix that precedes the API in the configured base URL.
+ *
+ * A deployment can mount the API below a path (`https://host/poms/api/v1`).
+ * Serializer links are always `/api/v1/...`, so this prefix is what has to be
+ * re-inserted when a media URL is resolved against the configured origin.
+ */
+function resolveApiPathPrefix(baseUrl: string): string {
+  const match = /^https?:\/\/[^/]+(\/.*)?$/i.exec(baseUrl);
+  const path = (match?.[1] ?? '').replace(/\/+$/, '');
+  const index = path.indexOf('/api/v1');
+  return index > 0 ? path.slice(0, index) : '';
+}
+
 const apiBaseUrl = resolveApiBaseUrl(process.env.EXPO_PUBLIC_API_BASE_URL ?? '');
 
 export const config = {
@@ -164,6 +178,8 @@ export const config = {
   apiBaseUrl,
   /** Scheme + host + port, used to resolve media URLs; '' when relative. */
   apiOrigin: resolveApiOrigin(apiBaseUrl),
+  /** Path between the origin and `/api/v1`, e.g. `/poms`; '' normally. */
+  apiPathPrefix: resolveApiPathPrefix(apiBaseUrl),
   /** Display name used in headers and about screens. */
   appName: process.env.EXPO_PUBLIC_APP_NAME ?? 'POMS Mobile',
   /** True in `expo start` / debug builds. */
