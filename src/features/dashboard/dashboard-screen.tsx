@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 
@@ -10,13 +10,11 @@ import { Button } from '@/components/ui/button';
 import { Spacing } from '@/constants/theme';
 import { useSession } from '@/features/auth/session';
 import { useDashboardReport, useProductionReport } from '@/features/reports/hooks';
-import { formatNumber } from '@/lib/utils/format';
 
-
-import { KpiCard } from './kpi-card';
 import { DateFilter, type DateRange } from './date-filter';
+import { rangeWindow } from './date-range';
 import { EmployeePerformance } from './employee-performance';
-import { ProductionOverview } from './production-overview';
+import { KpiSection } from './kpi-section';
 import { WeeklyTargets } from './weekly-targets';
 import { RecentOrders } from './recent-orders';
 import { QuickActions } from './quick-actions';
@@ -27,10 +25,14 @@ import { QuickActions } from './quick-actions';
 
 export function DashboardScreen() {
   const { user, can } = useSession();
-  const dashboard = useDashboardReport();
-  const production = useProductionReport();
   const [dateRange, setDateRange] = useState<DateRange>('today');
   const [refreshing, setRefreshing] = useState(false);
+
+  // The reports count orders created inside this inclusive window; the preset is
+  // resolved once per selection so the query keys stay stable across renders.
+  const window = useMemo(() => rangeWindow(dateRange), [dateRange]);
+  const dashboard = useDashboardReport(window);
+  const production = useProductionReport(window);
 
   const canViewOrders = can('orders.view_order');
   const canViewEmployees = can('employees.view_employee');
@@ -73,15 +75,6 @@ export function DashboardScreen() {
   }
 
   const data = dashboard.data;
-  const rate = production.data
-    ? `${Math.round(production.data.completion_rate_percent)}%`
-    : '—';
-
-  // Date filter note: the existing backend report endpoints do not accept
-  // date-range parameters, so the selected filter is recorded in UI state
-  // but the underlying data reflects the current database snapshot. See
-  // phase3A.md §6 for the limitation and the required backend capability.
-  void dateRange;
 
   return (
     <ScrollView
@@ -97,64 +90,23 @@ export function DashboardScreen() {
         Live production overview computed from the current database state.
       </ThemedText>
 
-      {/* Date filter */}
+      {/* Date filter: scopes the KPI figures to orders created in the window */}
       <View style={styles.section}>
-        <DateFilter value={dateRange} onChange={setDateRange} />
+        <DateFilter
+          value={dateRange}
+          onChange={setDateRange}
+          isUpdating={dashboard.isFetching || production.isFetching}
+        />
       </View>
 
-      {/* KPI grid */}
-      <View style={styles.grid}>
-        <View style={styles.gridItem}>
-          <KpiCard
-            label="Total orders"
-            value={formatNumber(data.orders_total)}
-            hint={`${formatNumber(data.orders_by_status.PENDING ?? 0)} pending`}
-            variant="total"
-          />
-        </View>
-        <View style={styles.gridItem}>
-          <KpiCard
-            label="Completed today"
-            value={formatNumber(data.orders_completed_today)}
-            hint="Finished on all departments today"
-            variant="completed"
-          />
-        </View>
-        <View style={styles.gridItem}>
-          <KpiCard
-            label="Production staff"
-            value={formatNumber(data.active_employees)}
-            hint="Active members of production departments"
-            variant="employees"
-          />
-        </View>
-        <View style={styles.gridItem}>
-          <KpiCard
-            label="Completion rate"
-            value={rate}
-            hint="Share of fully completed orders"
-            variant="production"
-          />
-        </View>
-        <View style={styles.gridItem}>
-          <KpiCard
-            label="Targets configured"
-            value={formatNumber(data.targets_total)}
-            variant="total"
-          />
-        </View>
-        <View style={styles.gridItem}>
-          <KpiCard
-            label="Completion credits"
-            value={formatNumber(data.completion_credits_total)}
-            hint="One credit per department completion"
-            variant="employees"
-          />
-        </View>
-      </View>
-
-      {/* Production overview */}
-      <ProductionOverview />
+      {/* KPI section: primary, production overview and performance */}
+      <KpiSection
+        dashboard={data}
+        production={production.data}
+        productionState={
+          production.isPending ? 'loading' : production.isError ? 'error' : 'ready'
+        }
+      />
 
       {/* Employee-wise performance */}
       {canViewEmployees ? (

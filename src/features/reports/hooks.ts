@@ -1,21 +1,26 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { reportsApi } from './api';
-import type { ReportWindow } from './types';
+import type { ReportDateWindow, ReportWindow } from './types';
 
-export function useDashboardReport(enabled = true) {
+/**
+ * The selected date window is part of the query key, so changing the dashboard
+ * filter refetches instead of reusing the previous snapshot. `placeholderData`
+ * keeps the current figures on screen while the new window loads.
+ */
+export function useDashboardReport(window: ReportDateWindow = {}) {
   return useQuery({
-    queryKey: ['reports', 'dashboard'],
-    queryFn: reportsApi.dashboard,
-    enabled,
+    queryKey: ['reports', 'dashboard', window.start_date ?? null, window.end_date ?? null],
+    queryFn: () => reportsApi.dashboard(window),
+    placeholderData: (previous) => previous,
   });
 }
 
-export function useProductionReport(enabled = true) {
+export function useProductionReport(window: ReportDateWindow = {}) {
   return useQuery({
-    queryKey: ['reports', 'production'],
-    queryFn: reportsApi.production,
-    enabled,
+    queryKey: ['reports', 'production', window.start_date ?? null, window.end_date ?? null],
+    queryFn: () => reportsApi.production(window),
+    placeholderData: (previous) => previous,
   });
 }
 

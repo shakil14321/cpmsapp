@@ -71,3 +71,15 @@ export interface ReportWindow {
   limit?: number;
   offset?: number;
 }
+
+/**
+ * Optional inclusive window (`YYYY-MM-DD`) on the order's creation date.
+ *
+ * Accepted by `GET /reports/dashboard/` and `GET /reports/production/`; omitting
+ * both bounds keeps the full-snapshot behaviour. `orders_completed_today` is
+ * always measured against the current day, never the window.
+ */
+export interface ReportDateWindow {
+  start_date?: string;
+  end_date?: string;
+}

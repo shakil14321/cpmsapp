@@ -46,7 +46,7 @@ export type StatusTone =
   | 'danger';
 
 /** Every tone a badge/chip may use, including workflow and brand accents. */
-export type Tone = StatusTone | 'pending' | 'progress' | 'accent';
+export type Tone = StatusTone | 'pending' | 'progress' | 'accent' | 'pink';
 
 export interface ToneColors {
   /** Readable foreground on `bg` (tested for contrast). */
@@ -167,6 +167,11 @@ const lightColors: ThemeColors = {
       bg: 'rgba(217, 233, 35, 0.38)',
       border: 'rgba(163, 177, 14, 0.55)',
     },
+    pink: {
+      fg: '#A8326A',
+      bg: 'rgba(240, 120, 172, 0.14)',
+      border: 'rgba(168, 50, 106, 0.30)',
+    },
   },
 };
 
@@ -239,6 +244,11 @@ const darkColors: ThemeColors = {
       fg: '#E9F58A',
       bg: 'rgba(217, 233, 35, 0.14)',
       border: 'rgba(217, 233, 35, 0.40)',
+    },
+    pink: {
+      fg: '#F7A8CC',
+      bg: 'rgba(240, 120, 172, 0.16)',
+      border: 'rgba(247, 168, 204, 0.34)',
     },
   },
 };

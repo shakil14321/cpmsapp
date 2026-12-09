@@ -4,6 +4,7 @@ import type {
   DashboardReport,
   EmployeePerformanceRow,
   ProductionReport,
+  ReportDateWindow,
   ReportWindow,
   TargetAchievementRow,
 } from './types';
@@ -13,8 +14,10 @@ import type {
  * server-side; the client only renders them.
  */
 export const reportsApi = {
-  dashboard: () => get<DashboardReport>('/reports/dashboard/'),
-  production: () => get<ProductionReport>('/reports/production/'),
+  dashboard: (window: ReportDateWindow = {}) =>
+    get<DashboardReport>('/reports/dashboard/', pruneParams({ ...window })),
+  production: (window: ReportDateWindow = {}) =>
+    get<ProductionReport>('/reports/production/', pruneParams({ ...window })),
   employees: (params: ReportWindow = {}) =>
     get<EmployeePerformanceRow[]>('/reports/employees/', pruneParams({ ...params })),
   targets: (params: ReportWindow = {}) =>
