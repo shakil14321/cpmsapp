@@ -6,8 +6,8 @@ import type {
   EmployeeReportParams,
   ProductionReport,
   ReportDateWindow,
-  ReportWindow,
   TargetAchievementRow,
+  TargetReportParams,
 } from './types';
 
 /**
@@ -21,6 +21,6 @@ export const reportsApi = {
     get<ProductionReport>('/reports/production/', pruneParams({ ...window })),
   employees: (params: EmployeeReportParams = {}) =>
     get<EmployeePerformanceRow[]>('/reports/employees/', pruneParams({ ...params })),
-  targets: (params: ReportWindow = {}) =>
+  targets: (params: TargetReportParams = {}) =>
     get<TargetAchievementRow[]>('/reports/targets/', pruneParams({ ...params })),
 };

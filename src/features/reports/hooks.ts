@@ -4,7 +4,7 @@ import { reportsApi } from './api';
 import type {
   EmployeeReportParams,
   ReportDateWindow,
-  ReportWindow,
+  TargetReportParams,
 } from './types';
 
 /**
@@ -36,7 +36,11 @@ export function useEmployeePerformanceReport(params: EmployeeReportParams) {
   });
 }
 
-export function useTargetsReport(params: ReportWindow) {
+/**
+ * Targets follow the dashboard filters: the employee pick and the date window
+ * are part of the query key, so changing either refetches.
+ */
+export function useTargetsReport(params: TargetReportParams) {
   return useQuery({
     queryKey: ['reports', 'targets', params],
     queryFn: () => reportsApi.targets(params),

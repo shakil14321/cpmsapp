@@ -18,7 +18,11 @@ import {
 
 import { DateFilter, type DateRange } from './date-filter';
 import { rangeWindow } from './date-range';
-import { EmployeeFilterBar, EmployeePerformanceBody } from './employee-performance';
+import {
+  EmployeeFilterBar,
+  EmployeePerformanceBody,
+  pickEmployee,
+} from './employee-performance';
 import { KpiSection } from './kpi-section';
 import { WeeklyTargets } from './weekly-targets';
 import { RecentOrders } from './recent-orders';
@@ -51,6 +55,8 @@ export function DashboardScreen() {
   // figures above it are counting.
   const employeeReport = useEmployeePerformanceReport({ limit: 500, ...window });
   const employeeRows = employeeReport.data ?? [];
+  // The same employee the card shows, so the targets below describe one person.
+  const selectedEmployeeId = pickEmployee(employeeRows, employeeId)?.employee.id ?? null;
 
   const canViewOrders = can('orders.view_order');
   const canViewEmployees = can('employees.view_employee');
@@ -152,8 +158,13 @@ export function DashboardScreen() {
         />
       ) : null}
 
-      {/* Weekly targets */}
-      {canViewTargets ? <WeeklyTargets /> : null}
+      {/* Targets: same employee and date window as the figures above */}
+      {canViewTargets ? (
+        <WeeklyTargets
+          employeeId={canViewEmployees ? selectedEmployeeId : undefined}
+          window={window}
+        />
+      ) : null}
 
       {/* Recent orders */}
       <RecentOrders canViewOrders={canViewOrders} />

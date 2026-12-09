@@ -72,9 +72,17 @@ export interface TargetAchievementRow {
   start_date: string;
   end_date: string;
   target_count: number;
+  /** Whole-period credits; unchanged by the date window. */
   achieved: number;
+  /** Credits earned inside the selected window (same as `achieved` without one). */
+  achieved_in_window: number;
+  /** Whole-period progress, capped at 100 by the server. */
   achievement_percent: number;
 }
+
+/** Paging, an optional employee and the optional period-overlap window. */
+export type TargetReportParams = ReportWindow &
+  ReportDateWindow & { employee_id?: string };
 
 /** Report endpoints use limit/offset paging (max limit 500), not page numbers. */
 export interface ReportWindow {
