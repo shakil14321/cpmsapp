@@ -55,27 +55,31 @@ describe('WeeklyTargets', () => {
     });
   });
 
-  it('shows whole-period progress plus the credits earned in the range', async () => {
+  it('measures the selected range against the target, with the whole period as context', async () => {
     ready([ROW]);
 
     await render(
       <WeeklyTargets
         employeeId="emp-1"
+        rangeName="Last 7 Days"
         window={{ start_date: '2026-12-01', end_date: '2026-12-07' }}
       />,
     );
 
     expect(screen.getByText('Cutter One')).toBeTruthy();
-    expect(screen.getByText(/3 \/ 10 \(30%\)/)).toBeTruthy();
-    expect(screen.getByText(/2 in this range/)).toBeTruthy();
+    // Earned in the window over the configured target (2 / 10 = 20%).
+    expect(screen.getByText(/2 \/ 10 in Last 7 Days \(20%\)/)).toBeTruthy();
+    expect(screen.getByText(/Whole period: 3 \/ 10 \(30%\)/)).toBeTruthy();
+    expect(screen.getByText('Last 7 Days')).toBeTruthy();
   });
 
-  it('omits the range figure when no window is selected', async () => {
+  it('shows whole-period progress only when no window is selected', async () => {
     ready([ROW]);
 
     await render(<WeeklyTargets employeeId="emp-1" />);
 
     expect(screen.getByText(/3 \/ 10 \(30%\)/)).toBeTruthy();
+    expect(screen.queryByText(/Whole period/)).toBeNull();
     expect(screen.queryByText(/in this range/)).toBeNull();
   });
 

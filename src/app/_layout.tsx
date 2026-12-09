@@ -87,6 +87,7 @@ export default function RootLayout() {
             {/* Pushed from the Orders and My work tabs. */}
             <Stack.Screen name="orders/[id]" options={{ title: 'Order' }} />
             <Stack.Screen name="orders/new" options={{ title: 'New order' }} />
+            <Stack.Screen name="orders/employee" options={{ title: 'Employee orders' }} />
 
             {/* More menu destinations. */}
             <Stack.Screen name="tasks/index" options={{ headerShown: false }} />

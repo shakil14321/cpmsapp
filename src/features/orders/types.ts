@@ -57,11 +57,19 @@ export interface Order {
 }
 
 /**
+ * Bucket used by the employee drill-down: every order assigned to the person,
+ * only the completed ones, or only the still-pending ones. The backend applies
+ * `pending` as "assigned but not overall-completed", matching the card figure.
+ */
+export type OrderStatusBucket = 'assigned' | 'completed' | 'pending';
+
+/**
  * Query parameters accepted by `GET /orders/`.
  *
  * `page_size` defaults to 20 and is capped at 200 server-side; `ordering`
  * accepts `created_at`, `order_number` and `overall_status` (prefix `-` for
- * descending).
+ * descending). The employee, creation-window and bucket filters drive the
+ * drill-down opened from the dashboard's employee card.
  */
 export interface OrderListParams {
   page?: number;
@@ -71,6 +79,12 @@ export interface OrderListParams {
   overall_status?: OverallStatus;
   cutting_status?: ProductionStatus;
   operator_status?: ProductionStatus;
+  /** Only orders currently assigned to this employee (cutting or operator). */
+  employee_id?: string;
+  /** Inclusive creation-date window (`YYYY-MM-DD`). */
+  start_date?: string;
+  end_date?: string;
+  status_bucket?: OrderStatusBucket;
 }
 
 /** Explicit id set, or every order matching the active filters. */

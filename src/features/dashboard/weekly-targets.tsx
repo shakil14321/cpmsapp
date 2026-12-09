@@ -13,18 +13,21 @@ export interface WeeklyTargetsProps {
   employeeId?: string | null;
   /** Inclusive window from the dashboard date filter. */
   window?: ReportDateWindow;
+  /** Name of the active preset (e.g. `Last 7 Days`) for the range row. */
+  rangeName?: string;
 }
 
 /**
  * Target achievement for the dashboard filters.
  *
  * The employee pick narrows the list to that person's targets, and the date
- * window keeps the targets whose period overlaps it. The bar always shows
- * whole-period progress (the server's own `achievement_percent`); when a window
- * is active the row also reports how many credits were earned inside it, so the
- * date filter is visible without redefining what the target means.
+ * window keeps the targets whose period overlaps it. The bar measures what was
+ * earned **inside the selected window** against the configured target, so
+ * changing the top filter changes the figures; the whole-period progress the
+ * server computes stays underneath as context. Neither number is derived from
+ * anything but real credits and the target itself.
  */
-export function WeeklyTargets({ employeeId, window }: WeeklyTargetsProps) {
+export function WeeklyTargets({ employeeId, window, rangeName }: WeeklyTargetsProps) {
   const theme = useTheme();
   const report = useTargetsReport({
     limit: 50,
@@ -32,6 +35,7 @@ export function WeeklyTargets({ employeeId, window }: WeeklyTargetsProps) {
     ...window,
   });
   const windowed = Boolean(window?.start_date || window?.end_date);
+  const rangeLabel = rangeName ?? 'this range';
 
   if (report.isPending) {
     return (
@@ -62,10 +66,28 @@ export function WeeklyTargets({ employeeId, window }: WeeklyTargetsProps) {
 
   return (
     <Card style={styles.card}>
-      <ThemedText type="smallBold">Targets</ThemedText>
+      <View style={styles.header}>
+        <ThemedText type="smallBold">Targets</ThemedText>
+        {windowed ? (
+          <ThemedText type="small" themeColor="textSecondary">
+            {rangeName ?? 'Selected range'}
+          </ThemedText>
+        ) : null}
+      </View>
+
       {rows.map((row) => {
+        // In-range progress is earned-in-window over the configured target,
+        // capped exactly like the server caps the whole-period figure.
+        const rangePercent = row.target_count
+          ? Math.min(
+              100,
+              Math.round((row.achieved_in_window / row.target_count) * 100),
+            )
+          : 0;
         // Server-computed and already capped at 100; never derived here.
-        const pct = Math.round(row.achievement_percent);
+        const periodPercent = Math.round(row.achievement_percent);
+        const barPercent = windowed ? rangePercent : periodPercent;
+
         return (
           <View key={row.target_id} style={styles.row}>
             <View style={styles.info}>
@@ -87,18 +109,30 @@ export function WeeklyTargets({ employeeId, window }: WeeklyTargetsProps) {
                   style={[
                     styles.barFill,
                     {
-                      width: `${Math.min(100, pct)}%`,
+                      width: `${Math.min(100, barPercent)}%`,
                       backgroundColor: theme.colors.tone.progress.fg,
                     },
                   ]}
                 />
               </View>
-              <ThemedText type="small" themeColor="textSecondary">
-                {formatNumber(row.achieved)} / {formatNumber(row.target_count)} ({pct}%)
-                {windowed
-                  ? ` · ${formatNumber(row.achieved_in_window)} in this range`
-                  : ''}
-              </ThemedText>
+              {windowed ? (
+                <>
+                  <ThemedText type="smallBold">
+                    {formatNumber(row.achieved_in_window)} /{' '}
+                    {formatNumber(row.target_count)} in {rangeLabel} (
+                    {rangePercent}%)
+                  </ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    Whole period: {formatNumber(row.achieved)} /{' '}
+                    {formatNumber(row.target_count)} ({periodPercent}%)
+                  </ThemedText>
+                </>
+              ) : (
+                <ThemedText type="small" themeColor="textSecondary">
+                  {formatNumber(row.achieved)} / {formatNumber(row.target_count)} (
+                  {periodPercent}%)
+                </ThemedText>
+              )}
             </View>
           </View>
         );
@@ -110,6 +144,12 @@ export function WeeklyTargets({ employeeId, window }: WeeklyTargetsProps) {
 const styles = StyleSheet.create({
   card: {
     padding: Spacing.three,
+    gap: Spacing.two,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     gap: Spacing.two,
   },
   row: {

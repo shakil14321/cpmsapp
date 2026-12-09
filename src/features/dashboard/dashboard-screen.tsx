@@ -16,7 +16,7 @@ import {
   useProductionReport,
 } from '@/features/reports/hooks';
 
-import { DateFilter, type DateRange } from './date-filter';
+import { DATE_RANGES, DateFilter, type DateRange } from './date-filter';
 import { rangeWindow } from './date-range';
 import {
   EmployeeFilterBar,
@@ -49,6 +49,7 @@ export function DashboardScreen() {
   // The reports count orders created inside this inclusive window; the preset is
   // resolved once per selection so the query keys stay stable across renders.
   const window = useMemo(() => rangeWindow(dateRange), [dateRange]);
+  const rangeName = DATE_RANGES.find((option) => option.value === dateRange)?.label;
   const dashboard = useDashboardReport(window);
   const production = useProductionReport(window);
   // Same window, so the employee card always describes the orders the KPI
@@ -154,7 +155,20 @@ export function DashboardScreen() {
         <EmployeePerformanceBody
           report={employeeReport}
           employeeId={employeeId}
-          onPressEmployee={(id) => router.push(`/employees/${id}` as never)}
+          // The card's figures come from the orders list, so its drill-down
+          // opens that list with the same employee and date window, where the
+          // assigned / completed / pending buckets become filters.
+          onPressEmployee={
+            canViewOrders
+              ? (id) =>
+                  router.push(
+                    {
+                      pathname: '/orders/employee',
+                      params: { employeeId: id, range: dateRange },
+                    } as never,
+                  )
+              : undefined
+          }
         />
       ) : null}
 
@@ -163,6 +177,7 @@ export function DashboardScreen() {
         <WeeklyTargets
           employeeId={canViewEmployees ? selectedEmployeeId : undefined}
           window={window}
+          rangeName={rangeName}
         />
       ) : null}
 
