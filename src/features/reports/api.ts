@@ -3,6 +3,7 @@ import { get, pruneParams } from '@/lib/api/client';
 import type {
   DashboardReport,
   EmployeePerformanceRow,
+  EmployeeReportParams,
   ProductionReport,
   ReportDateWindow,
   ReportWindow,
@@ -18,7 +19,7 @@ export const reportsApi = {
     get<DashboardReport>('/reports/dashboard/', pruneParams({ ...window })),
   production: (window: ReportDateWindow = {}) =>
     get<ProductionReport>('/reports/production/', pruneParams({ ...window })),
-  employees: (params: ReportWindow = {}) =>
+  employees: (params: EmployeeReportParams = {}) =>
     get<EmployeePerformanceRow[]>('/reports/employees/', pruneParams({ ...params })),
   targets: (params: ReportWindow = {}) =>
     get<TargetAchievementRow[]>('/reports/targets/', pruneParams({ ...params })),

@@ -48,10 +48,20 @@ export interface EmployeePerformanceRow {
     roles: string[];
     is_active: boolean;
   };
+  /** All-time totals; unchanged by the date window. */
   cutting_assigned: number;
   operator_assigned: number;
   completion_credits: number;
+  /** Orders created in the selected window with this employee assigned. */
+  assigned_orders: number;
+  /** Of those, the ones whose overall status is completed. */
+  completed_orders: number;
+  /** Of those, the ones still in production (`assigned - completed`). */
+  pending_orders: number;
 }
+
+/** Paging plus the optional order-creation window accepted by this report. */
+export type EmployeeReportParams = ReportWindow & ReportDateWindow;
 
 /** `GET /reports/targets/` */
 export interface TargetAchievementRow {
@@ -75,7 +85,8 @@ export interface ReportWindow {
 /**
  * Optional inclusive window (`YYYY-MM-DD`) on the order's creation date.
  *
- * Accepted by `GET /reports/dashboard/` and `GET /reports/production/`; omitting
+ * Accepted by `GET /reports/dashboard/`, `/reports/production/` and
+ * `/reports/employees/`; omitting
  * both bounds keeps the full-snapshot behaviour. `orders_completed_today` is
  * always measured against the current day, never the window.
  */

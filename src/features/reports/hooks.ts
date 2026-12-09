@@ -1,7 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { reportsApi } from './api';
-import type { ReportDateWindow, ReportWindow } from './types';
+import type {
+  EmployeeReportParams,
+  ReportDateWindow,
+  ReportWindow,
+} from './types';
 
 /**
  * The selected date window is part of the query key, so changing the dashboard
@@ -24,7 +28,7 @@ export function useProductionReport(window: ReportDateWindow = {}) {
   });
 }
 
-export function useEmployeePerformanceReport(params: ReportWindow) {
+export function useEmployeePerformanceReport(params: EmployeeReportParams) {
   return useQuery({
     queryKey: ['reports', 'employees', params],
     queryFn: () => reportsApi.employees(params),

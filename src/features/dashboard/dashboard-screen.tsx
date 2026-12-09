@@ -8,12 +8,17 @@ import { ThemedText } from '@/components/themed-text';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 import { useSession } from '@/features/auth/session';
-import { useDashboardReport, useProductionReport } from '@/features/reports/hooks';
+import {
+  useDashboardReport,
+  useEmployeePerformanceReport,
+  useProductionReport,
+} from '@/features/reports/hooks';
 
 import { DateFilter, type DateRange } from './date-filter';
 import { rangeWindow } from './date-range';
-import { EmployeePerformance } from './employee-performance';
+import { EmployeeFilterBar, EmployeePerformanceBody } from './employee-performance';
 import { KpiSection } from './kpi-section';
 import { WeeklyTargets } from './weekly-targets';
 import { RecentOrders } from './recent-orders';
@@ -23,9 +28,18 @@ import { QuickActions } from './quick-actions';
 /* Dashboard screen                                                    */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Position of the date filter among the scroll view's rendered children, which
+ * is what `stickyHeaderIndices` counts: greeting, subtitle, then the date
+ * filter. Both preceding children are always rendered, so the index is stable.
+ */
+const DATE_FILTER_CHILD_INDEX = 2;
+
 export function DashboardScreen() {
+  const theme = useTheme();
   const { user, can } = useSession();
   const [dateRange, setDateRange] = useState<DateRange>('today');
+  const [employeeId, setEmployeeId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
   // The reports count orders created inside this inclusive window; the preset is
@@ -33,6 +47,10 @@ export function DashboardScreen() {
   const window = useMemo(() => rangeWindow(dateRange), [dateRange]);
   const dashboard = useDashboardReport(window);
   const production = useProductionReport(window);
+  // Same window, so the employee card always describes the orders the KPI
+  // figures above it are counting.
+  const employeeReport = useEmployeePerformanceReport({ limit: 500, ...window });
+  const employeeRows = employeeReport.data ?? [];
 
   const canViewOrders = can('orders.view_order');
   const canViewEmployees = can('employees.view_employee');
@@ -79,6 +97,9 @@ export function DashboardScreen() {
   return (
     <ScrollView
       contentContainerStyle={styles.scrollContent}
+      // Pins the date filter so the range dropdown stays where it is as the
+      // cards below it scroll. The employee filter is not pinned.
+      stickyHeaderIndices={[DATE_FILTER_CHILD_INDEX]}
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={() => void refetchAll()} />
       }
@@ -90,8 +111,13 @@ export function DashboardScreen() {
         Live production overview computed from the current database state.
       </ThemedText>
 
-      {/* Date filter: scopes the KPI figures to orders created in the window */}
-      <View style={styles.section}>
+      {/* Date filter: scopes the KPI figures to orders created in the window.
+          Pinned, so it carries its own canvas fill and spans the full width of
+          the scroll content (which is inset by Spacing.three). */}
+      <View
+        style={[styles.stickyBar, { backgroundColor: theme.colors.canvas }]}
+        testID="date-filter-bar"
+      >
         <DateFilter
           value={dateRange}
           onChange={setDateRange}
@@ -108,15 +134,22 @@ export function DashboardScreen() {
         }
       />
 
-      {/* Employee-wise performance */}
+      {/* Employee-wise performance: one employee at a time, same date window.
+          Scrolls with the rest of the dashboard — nothing here is pinned. */}
       {canViewEmployees ? (
-        <View style={styles.section}>
-          <ThemedText type="smallBold">Employee-wise order performance</ThemedText>
-          <EmployeePerformance
-            canView={canViewEmployees}
-            onPressEmployee={(id) => router.push(`/employees/${id}` as never)}
-          />
-        </View>
+        <EmployeeFilterBar
+          rows={employeeRows}
+          selectedId={employeeId}
+          onSelect={setEmployeeId}
+          isUpdating={employeeReport.isFetching}
+        />
+      ) : null}
+      {canViewEmployees ? (
+        <EmployeePerformanceBody
+          report={employeeReport}
+          employeeId={employeeId}
+          onPressEmployee={(id) => router.push(`/employees/${id}` as never)}
+        />
       ) : null}
 
       {/* Weekly targets */}
@@ -268,8 +301,10 @@ const styles = StyleSheet.create({
   gridItem: {
     width: '48.5%',
   },
-  section: {
-    gap: Spacing.two,
+  stickyBar: {
+    marginHorizontal: -Spacing.three,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.two,
   },
   quickLinkCard: {
     padding: Spacing.three,
