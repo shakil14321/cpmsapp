@@ -97,6 +97,8 @@ function TaskList() {
   return (
     <View style={styles.screen}>
       <ScreenHeader
+        back
+        brand
         title="Tasks"
         subtitle={query.data ? `${formatNumber(count)} task${count === 1 ? '' : 's'}` : 'Loading…'}
         right={

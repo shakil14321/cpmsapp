@@ -1,7 +1,6 @@
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { Chip } from '@/components/ui/chip';
 import { useTheme } from '@/hooks/use-theme';
 
 export interface Choice<T extends string> {
@@ -28,40 +27,25 @@ export function ChoiceRow<T extends string>({
   return (
     <View style={styles.wrapper}>
       {label ? (
-        <ThemedText type="small" themeColor="textSecondary">
+        <Text style={[styles.label, { color: theme.colors.textSecondary }]}>
           {label}
-        </ThemedText>
+        </Text>
       ) : null}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.row}
+        accessibilityRole="radiogroup"
       >
-        {options.map((option) => {
-          const active = value === option.value;
-          return (
-            <Pressable
-              key={option.value}
-              disabled={disabled}
-              onPress={() => onChange(option.value)}
-              accessibilityRole="button"
-              accessibilityState={{ selected: active, disabled }}
-              style={[
-                styles.chip,
-                {
-                  backgroundColor: active
-                    ? theme.backgroundSelected
-                    : theme.backgroundElement,
-                },
-                disabled && styles.disabled,
-              ]}
-            >
-              <ThemedText type="small" themeColor={active ? 'text' : 'textSecondary'}>
-                {option.label}
-              </ThemedText>
-            </Pressable>
-          );
-        })}
+        {options.map((option) => (
+          <Chip
+            key={option.value}
+            label={option.label}
+            selected={value === option.value}
+            onPress={() => onChange(option.value)}
+            disabled={disabled}
+          />
+        ))}
       </ScrollView>
     </View>
   );
@@ -69,19 +53,16 @@ export function ChoiceRow<T extends string>({
 
 const styles = StyleSheet.create({
   wrapper: {
-    gap: Spacing.one,
+    gap: 6,
+  },
+  label: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: 500,
   },
   row: {
     flexDirection: 'row',
-    gap: Spacing.one,
-    paddingVertical: Spacing.half,
-  },
-  chip: {
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.one,
-    borderRadius: Spacing.four,
-  },
-  disabled: {
-    opacity: 0.5,
+    gap: 8,
+    paddingVertical: 2,
   },
 });

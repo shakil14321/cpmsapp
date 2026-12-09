@@ -1,35 +1,77 @@
 /**
- * Below are the colors that are used in the app. The colors are defined in the light and dark mode.
- * There are many other ways to style your app. For example, [Nativewind](https://www.nativewind.dev/), [Tamagui](https://tamagui.dev/), [unistyles](https://unistyl.es/), etc.
+ * Compatibility shim for the pre-token theme API.
+ *
+ * New code imports from `@/theme` (tokens, roles, spacing, radius, elevation).
+ * This file stays so the screens that still read `Colors`, `Accents`, `Spacing`
+ * or `Fonts` keep working while the redesign migrates one screen per phase.
+ *
+ * Remove individual exports only after `grep` shows no consumers.
  */
 
 import '@/global.css';
 
 import { Platform } from 'react-native';
 
+import {
+  DarkTheme,
+  Fonts as TokenFonts,
+  LightTheme,
+  type AppTheme,
+} from '@/theme/tokens';
+
+/**
+ * Legacy colour map. `light` and `dark` expose the same keys, so
+ * `ThemeColor` remains usable for `ThemedText themeColor=…`.
+ */
 export const Colors = {
   light: {
-    text: '#000000',
-    background: '#ffffff',
-    backgroundElement: '#F0F0F3',
-    backgroundSelected: '#E0E1E6',
-    textSecondary: '#60646C',
+    text: LightTheme.text,
+    textSecondary: LightTheme.textSecondary,
+    textTertiary: LightTheme.textTertiary,
+    background: LightTheme.background,
+    backgroundElement: LightTheme.backgroundElement,
+    backgroundSelected: LightTheme.backgroundSelected,
+    surface: LightTheme.surface,
+    canvas: LightTheme.canvas,
+    border: LightTheme.border,
+    primary: LightTheme.primary,
+    onPrimary: LightTheme.onPrimary,
+    accent: LightTheme.accent,
+    onAccent: LightTheme.onAccent,
+    danger: LightTheme.danger,
+    success: LightTheme.success,
+    warning: LightTheme.warning,
   },
   dark: {
-    text: '#ffffff',
-    background: '#000000',
-    backgroundElement: '#212225',
-    backgroundSelected: '#2E3135',
-    textSecondary: '#B0B4BA',
+    text: DarkTheme.text,
+    textSecondary: DarkTheme.textSecondary,
+    textTertiary: DarkTheme.textTertiary,
+    background: DarkTheme.background,
+    backgroundElement: DarkTheme.backgroundElement,
+    backgroundSelected: DarkTheme.backgroundSelected,
+    surface: DarkTheme.surface,
+    canvas: DarkTheme.canvas,
+    border: DarkTheme.border,
+    primary: DarkTheme.primary,
+    onPrimary: DarkTheme.onPrimary,
+    accent: DarkTheme.accent,
+    onAccent: DarkTheme.onAccent,
+    danger: DarkTheme.danger,
+    success: DarkTheme.success,
+    warning: DarkTheme.warning,
   },
 } as const;
 
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
+export type Theme = AppTheme;
 
 /**
- * Accent colors used to highlight a single element (an icon, a number, a button).
- * `tint` is a low opacity wash that works on top of both light and dark surfaces,
- * `color` is the readable foreground color that goes with it.
+ * Legacy accent names. They now resolve to brand colours instead of the old
+ * generic blue SaaS palette; new code should use `theme.colors.tone` or the
+ * semantic roles directly.
+ *
+ * These are scheme-independent by design (the previous API was too), so a
+ * screen still using them will not follow dark mode until it migrates.
  */
 export type Accent = {
   tint: string;
@@ -37,36 +79,14 @@ export type Accent = {
 };
 
 export const Accents = {
-  blue: { tint: 'rgba(60, 135, 247, 0.16)', color: '#3C87F7' },
-  purple: { tint: 'rgba(155, 81, 224, 0.16)', color: '#9B51E0' },
-  amber: { tint: 'rgba(245, 158, 11, 0.18)', color: '#D97706' },
+  blue: { tint: 'rgba(24, 52, 71, 0.12)', color: '#183447' },
+  purple: { tint: 'rgba(168, 50, 106, 0.14)', color: '#A8326A' },
+  amber: { tint: 'rgba(180, 83, 9, 0.16)', color: '#8A5A00' },
 } as const satisfies Record<string, Accent>;
 
-export const Fonts = Platform.select({
-  ios: {
-    /** iOS `UIFontDescriptorSystemDesignDefault` */
-    sans: 'system-ui',
-    /** iOS `UIFontDescriptorSystemDesignSerif` */
-    serif: 'ui-serif',
-    /** iOS `UIFontDescriptorSystemDesignRounded` */
-    rounded: 'ui-rounded',
-    /** iOS `UIFontDescriptorSystemDesignMonospaced` */
-    mono: 'ui-monospace',
-  },
-  default: {
-    sans: 'normal',
-    serif: 'serif',
-    rounded: 'normal',
-    mono: 'monospace',
-  },
-  web: {
-    sans: 'var(--font-display)',
-    serif: 'var(--font-serif)',
-    rounded: 'var(--font-rounded)',
-    mono: 'var(--font-mono)',
-  },
-});
+export const Fonts = TokenFonts;
 
+/** Legacy semantic spacing names retained verbatim. */
 export const Spacing = {
   half: 2,
   one: 4,

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Alert, StyleSheet } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -6,7 +6,6 @@ import { Button } from '@/components/ui/button';
 import { ChoiceRow } from '@/components/ui/choice-row';
 import { ModalSheet } from '@/components/ui/modal-sheet';
 import { TextArea } from '@/components/ui/text-area';
-import { Spacing } from '@/constants/theme';
 import { useSession } from '@/features/auth/session';
 import type { DepartmentCode, ProductionStatus } from '@/lib/api/types';
 import { errorSummary } from '@/lib/api/errors';
@@ -19,6 +18,13 @@ const STATUSES: { value: ProductionStatus; label: string }[] = [
   { value: 'COMPLETED', label: 'Completed' },
 ];
 
+type StatusUpdateDialogProps = {
+  visible: boolean;
+  onClose: () => void;
+  order: Order;
+  department: DepartmentCode;
+};
+
 /**
  * Update one department's production status.
  *
@@ -26,17 +32,17 @@ const STATUSES: { value: ProductionStatus; label: string }[] = [
  * cutting cannot return to pending after the operator completed. Administrators
  * (scope ALL) keep the override.
  */
-export function StatusUpdateDialog({
+export function StatusUpdateDialog(props: StatusUpdateDialogProps) {
+  // Remount on open so the draft status/note reset without a setState effect.
+  return <StatusUpdateDialogBody key={props.visible ? 'open' : 'closed'} {...props} />;
+}
+
+function StatusUpdateDialogBody({
   visible,
   onClose,
   order,
   department,
-}: {
-  visible: boolean;
-  onClose: () => void;
-  order: Order;
-  department: DepartmentCode;
-}) {
+}: StatusUpdateDialogProps) {
   const mutation = useUpdateOrderStatus(order.id);
   const { hasScope } = useSession();
   const current =
@@ -44,14 +50,6 @@ export function StatusUpdateDialog({
   const [status, setStatus] = useState<ProductionStatus>(current);
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (visible) {
-      setStatus(current);
-      setNote('');
-      setError(null);
-    }
-  }, [visible, current]);
 
   const adminScope = hasScope('production.update_status', 'ALL');
   const blockedReason = adminScope

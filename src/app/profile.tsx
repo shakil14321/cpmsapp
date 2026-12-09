@@ -1,23 +1,26 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Link } from 'expo-router';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { FormError } from '@/components/feedback/form-error';
 import { LoadingView } from '@/components/feedback/screen-states';
 import { RequireAuth } from '@/components/guards/require-auth';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Chip } from '@/components/ui/chip';
+import { SectionHeader } from '@/components/ui/section-header';
 import { TextField } from '@/components/ui/text-field';
-import { Spacing } from '@/constants/theme';
 import { authApi } from '@/features/auth/api';
 import {
   profileSchema,
   type ProfileInput,
 } from '@/features/auth/schemas';
 import { useSession } from '@/features/auth/session';
+import { useSignOut } from '@/features/auth/use-sign-out';
+import { useTheme } from '@/hooks/use-theme';
 import { formatDate, humanize } from '@/lib/utils/format';
 import { applyApiError } from '@/lib/utils/form-errors';
 
@@ -31,7 +34,9 @@ export default function ProfileScreen() {
 }
 
 function ProfileBody() {
+  const theme = useTheme();
   const { user, updateUser, can } = useSession();
+  const confirmSignOut = useSignOut();
   const [serverError, setServerError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [resendState, setResendState] = useState<
@@ -86,63 +91,71 @@ function ProfileBody() {
     return <LoadingView label="Loading your profile…" />;
   }
 
+  const displayName = user.full_name || user.username;
+
   return (
-    <ScrollView contentContainerStyle={styles.scrollContent}>
+    <ScrollView
+      style={[styles.screen, { backgroundColor: theme.colors.canvas }]}
+      contentContainerStyle={styles.scrollContent}
+    >
       {/* Identity */}
-      <ThemedView style={styles.card}>
+      <Card padding="lg" style={styles.stack}>
         <View style={styles.identityHeader}>
-          <View style={styles.avatar}>
-            <ThemedText type="subtitle" style={styles.avatarText}>
-              {(user.full_name || user.username).charAt(0).toUpperCase()}
-            </ThemedText>
+          <View style={[styles.avatar, { backgroundColor: theme.colors.accent }]}>
+            <Text style={[styles.avatarText, { color: theme.colors.onAccent }]}>
+              {displayName.charAt(0).toUpperCase()}
+            </Text>
           </View>
           <View style={styles.identityText}>
-            <ThemedText type="subtitle" numberOfLines={1}>
-              {user.full_name || user.username}
-            </ThemedText>
-            <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+            <Text
+              numberOfLines={1}
+              style={[styles.name, { color: theme.colors.text }]}
+            >
+              {displayName}
+            </Text>
+            <Text
+              numberOfLines={1}
+              style={[styles.meta, { color: theme.colors.textSecondary }]}
+            >
               @{user.username}
               {user.employee_code ? ` · ${user.employee_code}` : ''}
-            </ThemedText>
+            </Text>
           </View>
+        </View>
+
+        <View style={styles.badgeRow}>
+          <Badge
+            label={user.email_verified_at ? 'Email verified' : 'Email not verified'}
+            tone={user.email_verified_at ? 'success' : 'warning'}
+            dot
+          />
+          <Badge label={user.is_active ? 'Active account' : 'Inactive account'} tone={user.is_active ? 'success' : 'neutral'} />
         </View>
 
         {/* Verification */}
-        <View style={styles.verifyRow}>
-          {user.email_verified_at ? (
-            <ThemedText type="small" style={styles.verified}>
-              Email verified
-            </ThemedText>
-          ) : (
-            <>
-              <ThemedText type="small" style={styles.unverified}>
-                Email not verified
-              </ThemedText>
-              {resendState === 'sent' ? (
-                <ThemedText type="small" themeColor="textSecondary">
-                  Check your inbox
-                </ThemedText>
-              ) : (
-                <Pressable
-                  onPress={() => void handleResend()}
-                  disabled={resendState === 'sending'}
-                  hitSlop={8}
-                  accessibilityRole="button"
-                >
-                  <ThemedText type="small" style={styles.linkText}>
-                    {resendState === 'sending' ? 'Sending…' : 'Resend email'}
-                  </ThemedText>
-                </Pressable>
-              )}
-              {resendState === 'error' ? (
-                <ThemedText type="small" style={styles.errorText}>
-                  Could not send — try again.
-                </ThemedText>
-              ) : null}
-            </>
-          )}
-        </View>
+        {!user.email_verified_at ? (
+          <View style={styles.verifyRow}>
+            {resendState === 'sent' ? (
+              <Badge label="Verification email sent" tone="success" />
+            ) : (
+              <Button
+                label={resendState === 'sending' ? 'Sending…' : 'Resend verification email'}
+                variant="ghost"
+                size="sm"
+                loading={resendState === 'sending'}
+                onPress={() => void handleResend()}
+              />
+            )}
+            {resendState === 'error' ? (
+              <Badge label="Could not send — try again" tone="danger" />
+            ) : null}
+          </View>
+        ) : null}
+      </Card>
 
+      {/* Account facts */}
+      <Card style={styles.stack}>
+        <SectionHeader title="Account" />
         <DetailRow label="Email" value={user.email} />
         <DetailRow label="Account created" value={formatDate(user.date_joined)} />
         <DetailRow
@@ -151,18 +164,18 @@ function ProfileBody() {
         />
         <ChipRow label="Roles" values={user.roles.map(humanize)} />
         <ChipRow label="Departments" values={user.departments.map(humanize)} />
-      </ThemedView>
+      </Card>
 
       {/* Editable name — only when the backend grants the permission. */}
-      <ThemedView style={styles.card}>
-        <View>
-          <ThemedText type="smallBold">Profile details</ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            {canEdit
+      <Card style={styles.stack}>
+        <SectionHeader
+          title="Profile details"
+          subtitle={
+            canEdit
               ? 'Your full name is shown across orders, assignments and reports.'
-              : 'Your role does not allow editing your own profile.'}
-          </ThemedText>
-        </View>
+              : 'Your role does not allow editing your own profile.'
+          }
+        />
 
         {canEdit ? (
           <>
@@ -186,65 +199,72 @@ function ProfileBody() {
                 />
               )}
             />
-            {saved ? (
-              <ThemedText type="small" style={styles.verified}>
-                Profile updated.
-              </ThemedText>
-            ) : null}
+            {saved ? <Badge label="Profile updated" tone="success" dot /> : null}
             <Button
               label="Save changes"
+              fullWidth
               onPress={() => void onSubmit()}
               loading={isSubmitting}
             />
           </>
         ) : null}
-      </ThemedView>
+      </Card>
 
-      <Link href="/change-password" style={styles.link}>
-        Change password
-      </Link>
+      {/* Security */}
+      <Card style={styles.stack}>
+        <SectionHeader
+          title="Security"
+          subtitle="Change the password used to sign in on this device and the web app."
+        />
+        <Button
+          label="Change password"
+          variant="secondary"
+          fullWidth
+          onPress={() => router.push('/change-password')}
+        />
+      </Card>
+
+      {/* Session */}
+      <Card style={styles.stack}>
+        <SectionHeader
+          title="Session"
+          subtitle="Signing out clears the local session and the tokens stored on this device."
+        />
+        <Button label="Sign out" variant="danger" fullWidth onPress={confirmSignOut} />
+      </Card>
     </ScrollView>
   );
 }
 
 function DetailRow({ label, value }: { label: string; value: string }) {
+  const theme = useTheme();
   return (
     <View style={styles.detailRow}>
-      <ThemedText
-        type="small"
-        themeColor="textSecondary"
-        style={styles.detailLabel}
-      >
+      <Text style={[styles.detailLabel, { color: theme.colors.textSecondary }]}>
         {label}
-      </ThemedText>
-      <ThemedText type="smallBold" style={styles.detailValue} numberOfLines={1}>
+      </Text>
+      <Text
+        numberOfLines={1}
+        style={[styles.detailValue, { color: theme.colors.text }]}
+      >
         {value}
-      </ThemedText>
+      </Text>
     </View>
   );
 }
 
 function ChipRow({ label, values }: { label: string; values: string[] }) {
+  const theme = useTheme();
   return (
-    <View style={styles.detailRow}>
-      <ThemedText
-        type="small"
-        themeColor="textSecondary"
-        style={styles.detailLabel}
-      >
+    <View style={styles.chipRow}>
+      <Text style={[styles.detailLabel, { color: theme.colors.textSecondary }]}>
         {label}
-      </ThemedText>
-      <View style={styles.chipRow}>
+      </Text>
+      <View style={styles.chips}>
         {values.length === 0 ? (
-          <ThemedText type="smallBold">None</ThemedText>
+          <Text style={[styles.detailValue, { color: theme.colors.text }]}>None</Text>
         ) : (
-          values.map((value) => (
-            <View key={value} style={styles.chip}>
-              <ThemedText type="small" style={styles.chipText}>
-                {value}
-              </ThemedText>
-            </View>
-          ))
+          values.map((value) => <Chip key={value} label={value} size="sm" />)
         )}
       </View>
     </View>
@@ -252,93 +272,90 @@ function ChipRow({ label, values }: { label: string; values: string[] }) {
 }
 
 const styles = StyleSheet.create({
-  scrollContent: {
-    padding: Spacing.three,
-    gap: Spacing.three,
-    paddingBottom: Spacing.six,
+  screen: {
+    flex: 1,
   },
-  card: {
-    gap: Spacing.two,
-    borderRadius: Spacing.three,
-    padding: Spacing.three,
+  scrollContent: {
+    padding: 16,
+    gap: 12,
+    paddingBottom: 56,
+  },
+  stack: {
+    gap: 12,
   },
   identityHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.three,
+    gap: 16,
   },
   avatar: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: 'rgba(60, 135, 247, 0.16)',
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarText: {
-    color: '#3C87F7',
-    fontSize: 22,
-    fontWeight: '700',
+    fontSize: 24,
+    lineHeight: 30,
+    fontWeight: 700,
   },
   identityText: {
     flex: 1,
     gap: 2,
   },
+  name: {
+    fontSize: 22,
+    lineHeight: 28,
+    fontWeight: 700,
+  },
+  meta: {
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  badgeRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
   verifyRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    gap: Spacing.two,
-    paddingVertical: Spacing.half,
-  },
-  verified: {
-    color: '#16A34A',
-  },
-  unverified: {
-    color: '#D97706',
-  },
-  errorText: {
-    color: '#DC2626',
-  },
-  linkText: {
-    color: '#3C87F7',
-    fontWeight: '600',
+    gap: 8,
   },
   detailRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: Spacing.two,
-    paddingVertical: Spacing.half,
+    gap: 8,
+    paddingVertical: 2,
   },
   detailLabel: {
     flexShrink: 0,
     width: 120,
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: 500,
   },
   detailValue: {
     flex: 1,
     textAlign: 'right',
+    fontSize: 14,
+    lineHeight: 20,
+    fontWeight: 600,
   },
   chipRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    paddingVertical: 2,
+  },
+  chips: {
     flex: 1,
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'flex-end',
-    gap: Spacing.one,
-  },
-  chip: {
-    paddingHorizontal: Spacing.two,
-    paddingVertical: 2,
-    borderRadius: Spacing.one,
-    backgroundColor: 'rgba(60, 135, 247, 0.12)',
-  },
-  chipText: {
-    color: '#3C87F7',
-  },
-  link: {
-    textAlign: 'center',
-    fontSize: 14,
-    lineHeight: 20,
-    color: '#3C87F7',
+    gap: 4,
   },
 });

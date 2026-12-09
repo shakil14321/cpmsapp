@@ -6,11 +6,10 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Text,
   View,
 } from 'react-native';
 
-import { ThemedText } from '@/components/themed-text';
-import { Accents, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 /**
@@ -42,31 +41,46 @@ export function ModalSheet({
       transparent
       animationType="slide"
       onRequestClose={onClose}
+      accessibilityViewIsModal
     >
       <KeyboardAvoidingView
         style={styles.root}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <Pressable
-          style={styles.backdrop}
+          style={[StyleSheet.absoluteFill, { backgroundColor: theme.colors.scrim }]}
           onPress={onClose}
           accessibilityRole="button"
           accessibilityLabel="Close"
         />
-        <View style={[styles.sheet, { backgroundColor: theme.background }]}>
+        <View
+          style={[
+            styles.sheet,
+            { backgroundColor: theme.colors.surface },
+            theme.elevation.sheet,
+          ]}
+        >
           <View style={styles.header}>
             <View style={styles.titles}>
-              <ThemedText type="smallBold">{title}</ThemedText>
+              <Text
+                accessibilityRole="header"
+                style={[styles.title, { color: theme.colors.text }]}
+              >
+                {title}
+              </Text>
               {description ? (
-                <ThemedText type="small" themeColor="textSecondary">
+                <Text style={[styles.description, { color: theme.colors.textSecondary }]}>
                   {description}
-                </ThemedText>
+                </Text>
               ) : null}
             </View>
-            <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button">
-              <ThemedText type="small" style={styles.close}>
-                Close
-              </ThemedText>
+            <Pressable
+              onPress={onClose}
+              hitSlop={12}
+              accessibilityRole="button"
+              accessibilityLabel="Close"
+            >
+              <Text style={[styles.close, { color: theme.colors.primary }]}>Close</Text>
             </Pressable>
           </View>
 
@@ -90,40 +104,47 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'flex-end',
   },
-  backdrop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(0,0,0,0.45)',
-  },
   sheet: {
     maxHeight: '88%',
-    borderTopLeftRadius: Spacing.four,
-    borderTopRightRadius: Spacing.four,
-    padding: Spacing.three,
-    gap: Spacing.two,
-    paddingBottom: Spacing.five,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 16,
+    gap: 8,
+    paddingBottom: 32,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
-    gap: Spacing.three,
+    gap: 12,
   },
   titles: {
     flex: 1,
-    gap: Spacing.half,
+    gap: 2,
+  },
+  title: {
+    fontSize: 18,
+    lineHeight: 24,
+    fontWeight: 600,
+  },
+  description: {
+    fontSize: 13,
+    lineHeight: 18,
   },
   close: {
-    color: Accents.blue.color,
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: 600,
   },
   body: {
     flexGrow: 0,
   },
   bodyContent: {
-    gap: Spacing.three,
-    paddingTop: Spacing.one,
+    gap: 12,
+    paddingTop: 4,
   },
   footer: {
-    gap: Spacing.two,
-    paddingTop: Spacing.two,
+    gap: 8,
+    paddingTop: 8,
   },
 });

@@ -1,19 +1,22 @@
 import { create } from 'zustand';
 
 /**
- * UI-only state (drawers, sheets, filter drafts). Server state lives in
- * TanStack Query; identity and permissions live in the session context.
+ * UI-only state. Server state lives in TanStack Query; identity and
+ * permissions live in the session context.
  */
 interface UiState {
-  sidebarOpen: boolean;
-  openSidebar: () => void;
-  closeSidebar: () => void;
-  toggleSidebar: () => void;
+  /**
+   * Set when the API layer reports that the refresh token is gone. The sign-in
+   * screen reads it to explain why the user was returned there; it is cleared
+   * when a new sign-in starts.
+   */
+  sessionExpired: boolean;
+  markSessionExpired: () => void;
+  clearSessionExpired: () => void;
 }
 
 export const useUiStore = create<UiState>((set) => ({
-  sidebarOpen: false,
-  openSidebar: () => set({ sidebarOpen: true }),
-  closeSidebar: () => set({ sidebarOpen: false }),
-  toggleSidebar: () => set((state) => ({ sidebarOpen: !state.sidebarOpen })),
+  sessionExpired: false,
+  markSessionExpired: () => set({ sessionExpired: true }),
+  clearSessionExpired: () => set({ sessionExpired: false }),
 }));

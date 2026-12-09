@@ -1,4 +1,4 @@
-import { router, Stack, type Href } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import { useMemo, useState } from 'react';
 import {
   FlatList,
@@ -11,10 +11,11 @@ import {
 
 import { LoadingView, StateView } from '@/components/feedback/screen-states';
 import { RequirePermission } from '@/components/guards/require-permission';
+import { ScreenHeader } from '@/components/layout/screen-header';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Accents, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { useSession } from '@/features/auth/session';
 import { TargetProgress } from '@/features/targets/components/target-progress';
 import { useTargets } from '@/features/targets/hooks';
@@ -192,24 +193,19 @@ function TargetsList() {
 
   return (
     <View style={styles.screen}>
-      <Stack.Screen
-        options={{
-          title: 'Targets',
-          headerRight: can('targets.manage_targets')
-            ? () => (
-                <Pressable
-                  onPress={() => router.push('/targets/form' as Href)}
-                  hitSlop={12}
-                  accessibilityRole="button"
-                  accessibilityLabel="Create a target"
-                >
-                  <ThemedText type="small" style={styles.newAction}>
-                    New
-                  </ThemedText>
-                </Pressable>
-              )
-            : undefined,
-        }}
+      <ScreenHeader
+        title="Targets"
+        subtitle={query.data ? `${formatNumber(count)} total` : 'Loading…'}
+        right={
+          can('targets.manage_targets') ? (
+            <Button
+              label="New"
+              size="sm"
+              variant="accent"
+              onPress={() => router.push('/targets/form' as Href)}
+            />
+          ) : undefined
+        }
       />
 
       <View style={styles.toolbar}>
@@ -405,9 +401,6 @@ const styles = StyleSheet.create({
   retry: {
     marginTop: Spacing.two,
     minWidth: 160,
-  },
-  newAction: {
-    color: Accents.blue.color,
   },
   pressed: {
     opacity: 0.85,

@@ -75,6 +75,7 @@ function TaskDetail({ taskId }: { taskId: string }) {
     <ScrollView contentContainerStyle={styles.content}>
       <Stack.Screen options={{ title: task.task_number }} />
       <ScreenHeader
+        back
         title={task.task_number}
         subtitle={`${formatNumber(task.order_count)} order${task.order_count === 1 ? '' : 's'} · ${humanize(task.creation_mode)}`}
         right={<OverallStatusBadge status={task.aggregate_status} />}
@@ -103,7 +104,7 @@ function TaskDetail({ taskId }: { taskId: string }) {
           <ThemedText type="smallBold">{task.created_by?.full_name ?? 'system'}</ThemedText>
         </View>
         <ThemedText type="small" themeColor="textSecondary">
-          Aggregate status is derived by the backend from this task's orders.
+          Aggregate status is derived by the backend from this task&apos;s orders.
           Tasks are read-only; open an order to work on it.
         </ThemedText>
       </Card>

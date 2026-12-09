@@ -24,6 +24,7 @@ import { setSessionExpiredHandler } from '@/lib/api/client';
 import { normalizeError } from '@/lib/api/errors';
 import type { ScopeType } from '@/lib/api/types';
 import { tokenStore } from '@/lib/api/tokens';
+import { useUiStore } from '@/store/use-ui-store';
 
 import { authApi } from './api';
 import type { AuthUser, EffectivePermissions } from './types';
@@ -102,9 +103,12 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     queryClient.clear();
   }, [queryClient]);
 
-  // A failed token refresh means the session is gone: drop all local state.
+  // A failed token refresh means the session is gone: drop all local state and
+  // leave a flag so the sign-in screen can explain why the user is back there.
+  // An explicit sign-out does not set it — that was a choice, not an expiry.
   React.useEffect(() => {
     setSessionExpiredHandler(() => {
+      useUiStore.getState().markSessionExpired();
       void clearSession();
     });
     return () => setSessionExpiredHandler(null);

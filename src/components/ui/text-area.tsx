@@ -1,7 +1,6 @@
-import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { useState } from 'react';
+import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 
-import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 export type TextAreaProps = TextInputProps & {
@@ -10,34 +9,53 @@ export type TextAreaProps = TextInputProps & {
 };
 
 /** Labelled multiline input for notes and descriptions. */
-export function TextArea({ label, error, style, ...rest }: TextAreaProps) {
+export function TextArea({ label, error, style, onFocus, onBlur, ...rest }: TextAreaProps) {
   const theme = useTheme();
+  const [focused, setFocused] = useState(false);
+
+  const borderColor = error
+    ? theme.colors.tone.danger.fg
+    : focused
+      ? theme.colors.primary
+      : theme.colors.borderInteractive;
 
   return (
     <View style={styles.container}>
-      <ThemedText type="smallBold" themeColor="textSecondary">
+      <Text style={[styles.label, { color: theme.colors.textSecondary }]}>
         {label}
-      </ThemedText>
+      </Text>
       <TextInput
         accessibilityLabel={label}
+        aria-invalid={Boolean(error)}
         multiline
         textAlignVertical="top"
-        placeholderTextColor={theme.textSecondary}
+        placeholderTextColor={theme.colors.textTertiary}
+        onFocus={(event) => {
+          setFocused(true);
+          onFocus?.(event);
+        }}
+        onBlur={(event) => {
+          setFocused(false);
+          onBlur?.(event);
+        }}
         style={[
           styles.input,
           {
-            borderColor: error ? '#DC2626' : theme.backgroundSelected,
-            color: theme.text,
-            backgroundColor: theme.backgroundElement,
+            borderColor,
+            color: theme.colors.text,
+            backgroundColor: theme.colors.surface,
           },
           style,
         ]}
         {...rest}
       />
       {error ? (
-        <ThemedText type="small" style={styles.error}>
+        <Text
+          accessibilityLiveRegion="polite"
+          style={[styles.error, { color: theme.colors.tone.danger.fg }]}
+        >
           {error}
-        </ThemedText>
+        </Text>
       ) : null}
     </View>
   );
@@ -45,17 +63,23 @@ export function TextArea({ label, error, style, ...rest }: TextAreaProps) {
 
 const styles = StyleSheet.create({
   container: {
-    gap: Spacing.one,
+    gap: 4,
+  },
+  label: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: 500,
   },
   input: {
     minHeight: 96,
     borderWidth: 1,
-    borderRadius: Spacing.two,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
     fontSize: 16,
   },
   error: {
-    color: '#DC2626',
+    fontSize: 13,
+    lineHeight: 18,
   },
 });

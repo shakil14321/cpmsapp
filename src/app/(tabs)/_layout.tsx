@@ -1,20 +1,23 @@
-import { NativeTabs } from 'expo-router/native-tabs';
+import { Tabs } from 'expo-router/js-tabs';
 import { StyleSheet, View } from 'react-native';
 
 import { LoadingView, StateView } from '@/components/feedback/screen-states';
 import { RequireAuth } from '@/components/guards/require-auth';
-import { Sidebar } from '@/components/layout/sidebar';
+import { AppTabBar } from '@/components/navigation/app-tab-bar';
 import { Button } from '@/components/ui/button';
-import { Spacing } from '@/constants/theme';
+import { PRIMARY_TABS } from '@/constants/navigation';
 import { useSession } from '@/features/auth/session';
+import { Space } from '@/theme';
+import { useTheme } from '@/hooks/use-theme';
 
 /**
- * Permission-filtered native tab bar.
+ * Signed-in shell: five permission-filtered tabs and no native header (each
+ * screen owns its header, see `ScreenHeader`).
  *
- * Tabs the account cannot use are `hidden` (removed from the bar, not
- * disabled). The shell waits for the effective-permissions snapshot before
- * rendering triggers, so permission loading can never remount the navigator
- * or flash tabs the user cannot open.
+ * The shell waits for the effective-permissions snapshot before rendering the
+ * navigator, so the bar cannot pop tabs in a moment later and triggers are
+ * never remounted. Unauthorized destinations are simply absent; the routes
+ * remain registered and are guarded by `RequirePermission`.
  */
 export default function TabsLayout() {
   return (
@@ -25,11 +28,11 @@ export default function TabsLayout() {
 }
 
 function TabsShell() {
-  const { access, accessDenied, accessError, canAny, refreshAccess } =
-    useSession();
+  const { access, accessDenied, accessError, refreshAccess } = useSession();
+  const theme = useTheme();
 
   // Snapshot still loading: render nothing rather than a bar whose tabs would
-  // pop in (and remount triggers) a moment later.
+  // appear a moment later.
   if (access === null && !accessDenied && !accessError) {
     return <LoadingView label="Loading permissions…" />;
   }
@@ -45,7 +48,7 @@ function TabsShell() {
           label="Retry"
           variant="secondary"
           onPress={() => void refreshAccess()}
-          style={{ marginTop: Spacing.two, minWidth: 160 }}
+          style={styles.retry}
         />
       </StateView>
     );
@@ -53,39 +56,21 @@ function TabsShell() {
 
   return (
     <View style={styles.root}>
-      <NativeTabs>
-        <NativeTabs.Trigger name="index">
-          <NativeTabs.Trigger.Label>Dashboard</NativeTabs.Trigger.Label>
-          <NativeTabs.Trigger.Icon sf="square.grid.2x2" md="dashboard" />
-        </NativeTabs.Trigger>
-
-        <NativeTabs.Trigger
-          name="production"
-          hidden={!canAny('production.update_status')}
-        >
-          <NativeTabs.Trigger.Label>My work</NativeTabs.Trigger.Label>
-          <NativeTabs.Trigger.Icon sf="hammer" md="construction" />
-        </NativeTabs.Trigger>
-
-        <NativeTabs.Trigger
-          name="orders"
-          hidden={!canAny('orders.view_order')}
-        >
-          <NativeTabs.Trigger.Label>Orders</NativeTabs.Trigger.Label>
-          <NativeTabs.Trigger.Icon sf="clipboard" md="receipt_long" />
-        </NativeTabs.Trigger>
-
-        <NativeTabs.Trigger
-          name="reports"
-          hidden={!canAny('reports.view_reports')}
-        >
-          <NativeTabs.Trigger.Label>Reports</NativeTabs.Trigger.Label>
-          <NativeTabs.Trigger.Icon sf="chart.bar.xaxis" md="bar_chart" />
-        </NativeTabs.Trigger>
-      </NativeTabs>
-
-      {/* Slide-over navigation, opened from any screen's header. */}
-      <Sidebar />
+      <Tabs
+        tabBar={(props) => <AppTabBar {...props} />}
+        screenOptions={{
+          headerShown: false,
+          sceneStyle: { backgroundColor: theme.colors.canvas },
+        }}
+      >
+        {PRIMARY_TABS.map((tab) => (
+          <Tabs.Screen
+            key={tab.name}
+            name={tab.name}
+            options={{ title: tab.label }}
+          />
+        ))}
+      </Tabs>
     </View>
   );
 }
@@ -93,5 +78,9 @@ function TabsShell() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
+  },
+  retry: {
+    marginTop: Space[4],
+    minWidth: 160,
   },
 });

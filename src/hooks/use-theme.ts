@@ -1,14 +1,14 @@
 /**
- * Learn more about light and dark modes:
- * https://docs.expo.dev/guides/color-schemes/
+ * Resolve the active colour scheme into the semantic theme.
+ *
+ * Returns the full token set plus the flat legacy aliases (`text`,
+ * `backgroundElement`, …) so screens that have not migrated yet keep rendering.
  */
 
-import { Colors } from '@/constants/theme';
+import { DarkTheme, LightTheme, type AppTheme } from '@/theme/tokens';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
-export function useTheme() {
+export function useTheme(): AppTheme {
   const scheme = useColorScheme();
-  const theme = scheme === 'dark' ? 'dark' : 'light';
-
-  return Colors[theme];
+  return scheme === 'dark' ? DarkTheme : LightTheme;
 }

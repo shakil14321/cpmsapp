@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -13,6 +13,15 @@ import { useTheme } from '@/hooks/use-theme';
 
 import { useAssignOrder } from '../hooks';
 
+type AssignOrderDialogProps = {
+  visible: boolean;
+  onClose: () => void;
+  orderId: string;
+  orderNumber: string;
+  department: DepartmentCode;
+  current: UserRef | null;
+};
+
 /**
  * Assign or reassign one department of an order.
  *
@@ -20,35 +29,27 @@ import { useAssignOrder } from '../hooks';
  * membership again and appends immutable assignment history. Reassignment keeps
  * the department status and never moves completion credit.
  */
-export function AssignOrderDialog({
+export function AssignOrderDialog(props: AssignOrderDialogProps) {
+  // Remount on open so the form always starts clean without a setState effect.
+  return (
+    <AssignOrderDialogBody key={props.visible ? 'open' : 'closed'} {...props} />
+  );
+}
+
+function AssignOrderDialogBody({
   visible,
   onClose,
   orderId,
   orderNumber,
   department,
   current,
-}: {
-  visible: boolean;
-  onClose: () => void;
-  orderId: string;
-  orderNumber: string;
-  department: DepartmentCode;
-  current: UserRef | null;
-}) {
+}: AssignOrderDialogProps) {
   const theme = useTheme();
   const mutation = useAssignOrder(orderId);
   const options = useAssigneeOptions(department, visible);
   const [employeeId, setEmployeeId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (visible) {
-      setEmployeeId(null);
-      setSearch('');
-      setError(null);
-    }
-  }, [visible]);
 
   const candidates = (options.data ?? []).filter(
     (employee) =>
@@ -131,6 +132,7 @@ export function AssignOrderDialog({
                 key={employee.id}
                 onPress={() => setEmployeeId(employee.id)}
                 accessibilityRole="button"
+                accessibilityLabel={employee.full_name}
                 accessibilityState={{ selected: active }}
                 style={[
                   styles.option,

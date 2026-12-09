@@ -306,7 +306,7 @@ function OrdersList() {
               accessibilityRole="button"
               accessibilityLabel="Refresh orders"
             >
-              <ThemedText type="small" style={styles.link}>
+              <ThemedText type="small" themeColor="text" style={styles.link}>
                 {query.isFetching ? 'Refreshing…' : 'Refresh'}
               </ThemedText>
             </Pressable>
@@ -317,7 +317,9 @@ function OrdersList() {
                 accessibilityRole="button"
                 accessibilityLabel="Create order"
               >
-                <ThemedText type="small" style={styles.link}>New</ThemedText>
+                <ThemedText type="small" themeColor="text" style={styles.link}>
+                  New
+                </ThemedText>
               </Pressable>
             ) : null}
           </>

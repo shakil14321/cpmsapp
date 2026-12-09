@@ -1,5 +1,5 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -34,6 +34,7 @@ import {
 } from '@/features/rbac/hooks';
 import type {
   Permission,
+  Role,
   RolePermissionInput,
 } from '@/features/rbac/types';
 import { useTheme } from '@/hooks/use-theme';
@@ -64,18 +65,22 @@ function PermissionMatrix({ roleId }: { roleId: string }) {
   const catalogue = usePermissionCatalogue(canReadCatalogue);
   const save = useSetRolePermissions(roleId);
 
-  const [draft, setDraft] = useState<Map<string, RolePermissionInput> | null>(null);
+  // Pending edits layered over the saved grants. `null` is a tombstone for a
+  // saved grant the user removed, so the draft can be cleared without an effect
+  // when the role refetches.
+  const [edits, setEdits] = useState<Map<string, RolePermissionInput | null>>(
+    () => new Map(),
+  );
   const [query, setQuery] = useState('');
   const [moduleFilter, setModuleFilter] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
 
-  // Seed the draft from the role's current grants. Options are carried through
-  // unchanged so saving never silently clears scope options.
-  useEffect(() => {
-    if (!role.data) return;
-    setDraft(
-      new Map(
-        role.data.permissions.map((grant) => [
+  // Saved grants; options are carried through unchanged so saving never
+  // silently clears scope options.
+  const saved = useMemo(
+    () =>
+      new Map<string, RolePermissionInput>(
+        (role.data?.permissions ?? []).map((grant) => [
           grant.permission.key,
           {
             permission: grant.permission.key,
@@ -84,8 +89,27 @@ function PermissionMatrix({ roleId }: { roleId: string }) {
           },
         ]),
       ),
-    );
-  }, [role.data]);
+    [role.data],
+  );
+
+  const current = useMemo(() => {
+    const next = new Map(saved);
+    for (const [key, value] of edits) {
+      if (value === null) next.delete(key);
+      else next.set(key, value);
+    }
+    return next;
+  }, [edits, saved]);
+
+  const dirty = useMemo(() => {
+    if (edits.size === 0) return false;
+    if (current.size !== saved.size) return true;
+    for (const [key, entry] of current) {
+      const original = saved.get(key);
+      if (!original || original.scope !== entry.scope) return true;
+    }
+    return false;
+  }, [current, edits.size, saved]);
 
   const permissions = catalogue.data ?? [];
   const modules = useMemo(
@@ -123,28 +147,14 @@ function PermissionMatrix({ roleId }: { roleId: string }) {
     );
   }
 
-  const current = draft ?? new Map<string, RolePermissionInput>();
-  const dirty =
-    draft !== null &&
-    (draft.size !== (role.data?.permissions.length ?? 0) ||
-      role.data?.permissions.some((grant) => {
-        const entry = draft.get(grant.permission.key);
-        return !entry || entry.scope !== grant.scope;
-      }) === true ||
-      Array.from(draft.keys()).some(
-        (key) =>
-          !(role.data?.permissions ?? []).some(
-            (grant) => grant.permission.key === key,
-          ),
-      ));
-
   const toggle = (permission: Permission) => {
     if (!canManage) return;
     setSaveError(null);
-    setDraft((previous) => {
-      const next = new Map(previous ?? []);
-      if (next.has(permission.key)) {
-        next.delete(permission.key);
+    setEdits((previous) => {
+      const next = new Map(previous);
+      if (current.has(permission.key)) {
+        if (saved.has(permission.key)) next.set(permission.key, null);
+        else next.delete(permission.key);
       } else {
         const scope = permission.supported_scopes[0];
         if (!scope) return next;
@@ -156,9 +166,9 @@ function PermissionMatrix({ roleId }: { roleId: string }) {
 
   const setScope = (permission: Permission, scope: ScopeType) => {
     setSaveError(null);
-    setDraft((previous) => {
-      const next = new Map(previous ?? []);
-      const existing = next.get(permission.key);
+    setEdits((previous) => {
+      const next = new Map(previous);
+      const existing = current.get(permission.key);
       next.set(permission.key, {
         permission: permission.key,
         scope,
@@ -169,10 +179,13 @@ function PermissionMatrix({ roleId }: { roleId: string }) {
   };
 
   const submit = () => {
-    if (!draft) return;
+    if (!dirty) return;
     setSaveError(null);
-    save.mutate(Array.from(draft.values()), {
-      onSuccess: () => Alert.alert('Permissions saved', 'The role grants were replaced.'),
+    save.mutate(Array.from(current.values()), {
+      onSuccess: () => {
+        setEdits(new Map());
+        Alert.alert('Permissions saved', 'The role grants were replaced.');
+      },
       onError: (error) => setSaveError(errorSummary(error)),
     });
   };
@@ -404,20 +417,6 @@ function RoleSettings({ roleId }: { roleId: string }) {
   const { can } = useSession();
   const canManage = can('roles.manage_roles');
   const role = useRole(roleId);
-  const update = useUpdateRole(roleId);
-  const setActive = useSetRoleActive();
-  const remove = useDeleteRole();
-
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [deleteOpen, setDeleteOpen] = useState(false);
-
-  useEffect(() => {
-    if (!role.data) return;
-    setName(role.data.name);
-    setDescription(role.data.description);
-  }, [role.data]);
 
   if (role.isPending) return <ActivityIndicator />;
   if (role.isError) {
@@ -430,6 +429,31 @@ function RoleSettings({ roleId }: { roleId: string }) {
     );
   }
   if (!role.data) return null;
+
+  return (
+    <RoleSettingsForm
+      key={`${role.data.id}:${role.data.name}:${role.data.description}`}
+      role={role.data}
+      canManage={canManage}
+    />
+  );
+}
+
+function RoleSettingsForm({
+  role,
+  canManage,
+}: {
+  role: Role;
+  canManage: boolean;
+}) {
+  const update = useUpdateRole(role.id);
+  const setActive = useSetRoleActive();
+  const remove = useDeleteRole();
+
+  const [name, setName] = useState(role.name);
+  const [description, setDescription] = useState(role.description);
+  const [error, setError] = useState<string | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
 
   const save = () => {
     setError(null);
@@ -454,7 +478,7 @@ function RoleSettings({ roleId }: { roleId: string }) {
     <View style={styles.stack}>
       <Card style={styles.rowCard}>
         <ThemedText type="small" themeColor="textSecondary">
-          Code: {role.data.code} · {role.data.is_system ? 'System role' : 'Custom role'}
+          Code: {role.code} · {role.is_system ? 'System role' : 'Custom role'}
         </ThemedText>
         <TextField
           label="Name"
@@ -492,12 +516,12 @@ function RoleSettings({ roleId }: { roleId: string }) {
           permissions or history. System roles cannot be deactivated.
         </ThemedText>
         <Button
-          label={role.data.is_active ? 'Deactivate role' : 'Activate role'}
-          variant={role.data.is_active ? 'secondary' : 'primary'}
-          disabled={!canManage || role.data.is_system || setActive.isPending}
+          label={role.is_active ? 'Deactivate role' : 'Activate role'}
+          variant={role.is_active ? 'secondary' : 'primary'}
+          disabled={!canManage || role.is_system || setActive.isPending}
           onPress={() =>
             setActive.mutate(
-              { id: role.data!.id, active: !role.data!.is_active },
+              { id: role.id, active: !role.is_active },
               {
                 onError: (caught) =>
                   Alert.alert('Could not change role state', errorSummary(caught)),
@@ -508,12 +532,12 @@ function RoleSettings({ roleId }: { roleId: string }) {
         <Button
           label="Delete role"
           variant="danger"
-          disabled={!canManage || role.data.is_system || role.data.assigned_user_count > 0}
+          disabled={!canManage || role.is_system || role.assigned_user_count > 0}
           onPress={() => setDeleteOpen(true)}
         />
-        {role.data.assigned_user_count > 0 ? (
+        {role.assigned_user_count > 0 ? (
           <ThemedText type="small" themeColor="textSecondary">
-            {role.data.assigned_user_count} user(s) still hold this role. Revoke it
+            {role.assigned_user_count} user(s) still hold this role. Revoke it
             from them before deleting.
           </ThemedText>
         ) : null}
@@ -529,7 +553,7 @@ function RoleSettings({ roleId }: { roleId: string }) {
             label="Delete permanently"
             variant="danger"
             onPress={() =>
-              remove.mutate(role.data!.id, {
+              remove.mutate(role.id, {
                 onSuccess: () => {
                   setDeleteOpen(false);
                   Alert.alert('Role deleted', 'The role was removed.');
@@ -542,7 +566,7 @@ function RoleSettings({ roleId }: { roleId: string }) {
         }
       >
         <ThemedText type="small">
-          This removes {role.data.name} and all of its grants.
+          This removes {role.name} and all of its grants.
         </ThemedText>
       </ModalSheet>
     </View>

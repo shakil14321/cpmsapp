@@ -1,24 +1,34 @@
 /**
  * Mobile navigation model — mirror of `pms/frontend/src/app/navigation.ts`.
  *
- * Every entry declares the permission key(s) the backend enforces for that
- * screen, so the sidebar is generated from the user's *effective* access
- * rather than from a hardcoded role list. Backend permission keys are the
- * exact strings from `apps.rbac.constants.PERMISSION_CATALOGUE`.
+ * One source of truth for:
+ *  - the five primary destinations in the bottom tab bar;
+ *  - the secondary destinations listed under More;
+ *  - the permission key(s) the backend enforces for each screen.
  *
- * `available: false` marks destinations whose screens arrive in a later
- * phase; they render dimmed with a "Soon" tag instead of navigating to an
- * unmatched route.
+ * Ever permission key is the exact string from
+ * `apps.rbac.constants.PERMISSION_CATALOGUE`; the menu is generated from the
+ * session's *effective* access, never from role names. Hiding an entry is a
+ * usability affordance only — the backend re-checks every request.
+ *
+ * An entry exists here only when its route exists in `src/app`. The route
+ * integrity test proves that, so the client can never advertise a dead link
+ * (the Phase 1 debt ledger for invitations / audit / system settings is gone;
+ * those screens are not routed yet).
  */
+import type { Href } from 'expo-router';
+
+import type { NavIconName } from '@/components/navigation/icons';
 
 export interface NavItem {
   label: string;
   /** App route (Expo Router path). */
-  to: string;
+  to: Href;
   /** Visible when the user holds any of these permissions; empty = everyone. */
   permissions: string[];
-  /** False until the screen exists in this app (Phase 4+ items). */
-  available: boolean;
+  /** Short supporting copy used by the More menu. */
+  description?: string;
+  icon: NavIconName;
 }
 
 export interface NavSection {
@@ -27,60 +37,91 @@ export interface NavSection {
   items: NavItem[];
 }
 
-export const NAV_SECTIONS: NavSection[] = [
+/** Tab route file name inside `src/app/(tabs)` plus its bar presentation. */
+export interface PrimaryTab {
+  name: 'index' | 'orders' | 'production' | 'targets' | 'more';
+  label: string;
+  to: Href;
+  icon: NavIconName;
+  permissions: string[];
+}
+
+/**
+ * Bottom navigation, in display order.
+ *
+ * Order is fixed so the bar never re-shuffles between users; destinations the
+ * account cannot open are removed, not moved or disabled.
+ */
+export const PRIMARY_TABS: PrimaryTab[] = [
   {
-    id: 'operations',
-    label: 'Operations',
+    name: 'index',
+    label: 'Home',
+    to: '/',
+    icon: 'home',
+    permissions: [],
+  },
+  {
+    name: 'orders',
+    label: 'Orders',
+    to: '/orders',
+    icon: 'orders',
+    permissions: ['orders.view_order'],
+  },
+  {
+    name: 'production',
+    label: 'My work',
+    to: '/production',
+    icon: 'work',
+    permissions: ['production.update_status'],
+  },
+  {
+    name: 'targets',
+    label: 'Targets',
+    to: '/targets',
+    icon: 'targets',
+    permissions: ['targets.view_targets'],
+  },
+  {
+    name: 'more',
+    label: 'More',
+    to: '/more',
+    icon: 'more',
+    permissions: [],
+  },
+];
+
+/** Secondary destinations shown under More, grouped by purpose. */
+export const MORE_SECTIONS: NavSection[] = [
+  {
+    id: 'work',
+    label: 'Work',
     items: [
-      {
-        // Every signed-in account gets a dashboard; the page itself decides
-        // which widgets its permissions allow.
-        label: 'Dashboard',
-        to: '/',
-        permissions: [],
-        available: true,
-      },
-      {
-        label: 'Orders',
-        to: '/orders',
-        permissions: ['orders.view_order'],
-        available: true,
-      },
       {
         label: 'Tasks',
         to: '/tasks',
+        icon: 'tasks',
+        description: 'Order batches and their progress',
         permissions: ['tasks.view_tasks'],
-        available: true,
-      },
-      {
-        label: 'My work',
-        to: '/production',
-        permissions: ['production.update_status'],
-        available: true,
       },
       {
         label: 'Employees',
         to: '/employees',
+        icon: 'employees',
+        description: 'Employee records and profiles',
         permissions: ['employees.view_employee'],
-        available: true,
       },
     ],
   },
   {
-    id: 'performance',
-    label: 'Performance',
+    id: 'insight',
+    label: 'Insight',
     items: [
-      {
-        label: 'Targets',
-        to: '/targets',
-        permissions: ['targets.view_targets'],
-        available: true,
-      },
       {
         label: 'Reports',
         to: '/reports',
-        permissions: ['reports.view_reports'],
-        available: true,
+        icon: 'reports',
+        description: 'Production figures and report screens',
+        permissions: ['reports.view_reports', 'targets.view_targets'],
       },
     ],
   },
@@ -91,82 +132,104 @@ export const NAV_SECTIONS: NavSection[] = [
       {
         label: 'Roles',
         to: '/admin/roles',
+        icon: 'roles',
+        description: 'Roles and their permissions',
         permissions: ['roles.view_roles'],
-        available: true,
       },
       {
         label: 'Permissions',
         to: '/admin/permissions',
+        icon: 'permissions',
+        description: 'Permission catalogue',
         permissions: ['permissions.view_permissions'],
-        available: true,
       },
       {
         label: 'Departments',
         to: '/admin/departments',
+        icon: 'departments',
+        description: 'Production departments',
         permissions: ['departments.view_departments'],
-        available: true,
-      },
-      {
-        label: 'Invitations',
-        to: '/admin/invitations',
-        permissions: ['invitations.view_invitation'],
-        available: true,
-      },
-      {
-        label: 'Audit log',
-        to: '/admin/audit',
-        permissions: ['audit_logs.view_logs'],
-        available: true,
-      },
-    ],
-  },
-  {
-    id: 'system',
-    label: 'System',
-    items: [
-      {
-        label: 'Settings',
-        to: '/system/settings',
-        permissions: ['system.manage_settings'],
-        available: true,
-      },
-      {
-        label: 'Email',
-        to: '/system/email',
-        permissions: ['system.manage_email_config'],
-        available: true,
       },
     ],
   },
 ];
 
-/** Account self-service entries shown under the sections. */
+/** Account self-service entries shown under More. Always available. */
 export const ACCOUNT_ITEMS: NavItem[] = [
   {
     label: 'Profile',
     to: '/profile',
+    icon: 'profile',
+    description: 'Your details and account security',
     permissions: [],
-    available: true,
   },
   {
     label: 'Change password',
     to: '/change-password',
+    icon: 'password',
+    description: 'Update the password for this account',
     permissions: [],
-    available: true,
   },
 ];
 
-/** Longest matching route wins so `/orders/new` resolves to "Orders". */
-export function findNavItemByPath(pathname: string): NavItem | null {
-  const all = [
-    ...NAV_SECTIONS.flatMap((section) => section.items),
+type CanFn = (permission: string) => boolean;
+
+/**
+ * An entry with no declared permissions is open to every signed-in account.
+ *
+ * Written explicitly because `[].some(...)` is false — the reason the old
+ * screens had to special-case "everyone" entries by hand.
+ */
+export function isVisible(
+  item: Pick<NavItem, 'permissions'>,
+  can: CanFn,
+): boolean {
+  return item.permissions.length === 0 || item.permissions.some(can);
+}
+
+/** Tabs the current account may open, in fixed display order. */
+export function visibleTabs(can: CanFn): PrimaryTab[] {
+  return PRIMARY_TABS.filter((tab) => isVisible(tab, can));
+}
+
+/**
+ * More-menu sections with unpermitted entries removed.
+ * Sections that end up empty are dropped rather than rendered as a heading
+ * with nothing under it.
+ */
+export function visibleMoreSections(can: CanFn): NavSection[] {
+  return MORE_SECTIONS.map((section) => ({
+    ...section,
+    items: section.items.filter((item) => isVisible(item, can)),
+  })).filter((section) => section.items.length > 0);
+}
+
+/** Account entries (Profile, Change password) — never permission-filtered. */
+export function visibleAccountItems(can: CanFn): NavItem[] {
+  return ACCOUNT_ITEMS.filter((item) => isVisible(item, can));
+}
+
+/** Every destination the shell can reach, used for highlighting and tests. */
+export function allNavItems(): NavItem[] {
+  return [
+    ...PRIMARY_TABS.map((tab) => ({
+      label: tab.label,
+      to: tab.to,
+      icon: tab.icon,
+      permissions: tab.permissions,
+    })),
+    ...MORE_SECTIONS.flatMap((section) => section.items),
     ...ACCOUNT_ITEMS,
   ];
-  const matches = all.filter(
+}
+
+/** Longest matching route wins so `/orders/new` resolves to "Orders". */
+export function findNavItemByPath(pathname: string): NavItem | null {
+  const matches = allNavItems().filter(
     (item) => pathname === item.to || pathname.startsWith(`${item.to}/`),
   );
   if (matches.length === 0) return null;
   return matches.reduce((best, item) =>
-    item.to.length > best.to.length ? item : best,
+    String(item.to).length > String(best.to).length ? item : best,
   );
 }

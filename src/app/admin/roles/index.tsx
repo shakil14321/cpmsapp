@@ -240,7 +240,7 @@ function RolesAdmin() {
         </View>
         <ThemedText type="small" themeColor="textSecondary">
           Roles are the only source of business permissions. Permissions are
-          granted per scope; a user's effective access is the union of their
+          granted per scope; a user&apos;s effective access is the union of their
           active roles, narrowed by restrictions.
         </ThemedText>
       </View>

@@ -1,37 +1,93 @@
 import type { ReactNode } from 'react';
-import { Platform, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import {
+  Pressable,
+  StyleSheet,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 
-import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
+
+export type CardPadding = 'none' | 'sm' | 'md' | 'lg';
 
 export type CardProps = {
   children?: ReactNode;
   style?: StyleProp<ViewStyle>;
+  padding?: CardPadding;
+  /** `alt` uses the secondary surface; `outline` removes elevation. */
+  variant?: 'surface' | 'alt' | 'outline';
+  /** Makes the whole card a single accessible press target. */
+  onPress?: () => void;
+  accessibilityLabel?: string;
+  testID?: string;
+};
+
+const PADDING: Record<CardPadding, number> = {
+  none: 0,
+  sm: 12,
+  md: 16,
+  lg: 24,
 };
 
 /**
- * Rounded surface used to group content on a screen.
- * Keeps the corner radius and the elevation in one place so every card
- * in the app looks the same on both Android and iOS.
+ * Grouped content surface.
+ *
+ * One radius, one elevation and one border rule so every card in the app looks
+ * the same on Android, iOS and web.
  */
-export function Card({ children, style }: CardProps) {
-  return <ThemedView type="backgroundElement" style={[styles.card, shadow, style]}>{children}</ThemedView>;
-}
+export function Card({
+  children,
+  style,
+  padding = 'md',
+  variant = 'surface',
+  onPress,
+  accessibilityLabel,
+  testID,
+}: CardProps) {
+  const theme = useTheme();
 
-const shadow = Platform.select<ViewStyle>({
-  ios: {
-    shadowColor: '#0B1220',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.08,
-    shadowRadius: 16,
-  },
-  android: { elevation: 3 },
-  default: {},
-});
+  const surfaceStyle: ViewStyle = {
+    backgroundColor:
+      variant === 'alt' ? theme.colors.surfaceAlt : theme.colors.surface,
+    borderColor: theme.colors.border,
+    padding: PADDING[padding],
+  };
+  const elevationStyle = variant === 'outline' ? theme.elevation.none : theme.elevation.card;
+
+  if (onPress) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        onPress={onPress}
+        testID={testID}
+        style={({ pressed }) => [
+          styles.card,
+          surfaceStyle,
+          elevationStyle,
+          pressed && styles.pressed,
+          style,
+        ]}
+      >
+        {children}
+      </Pressable>
+    );
+  }
+
+  return (
+    <View testID={testID} style={[styles.card, surfaceStyle, elevationStyle, style]}>
+      {children}
+    </View>
+  );
+}
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: Spacing.four,
-    padding: Spacing.four,
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  pressed: {
+    opacity: 0.9,
   },
 });

@@ -1,7 +1,6 @@
-import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   Alert,
   Pressable,
@@ -186,9 +185,7 @@ function ImageTile({
 }
 
 function OrderDetails({ order }: { order: Order }) {
-  const theme = useTheme();
   const { user, can, hasScope } = useSession();
-  const update = useUpdateOrder(order.id);
   const addImages = useAddOrderImages(order.id);
   const replaceImage = useReplaceOrderImage(order.id);
   const deleteImage = useDeleteOrderImage(order.id);
@@ -196,15 +193,6 @@ function OrderDetails({ order }: { order: Order }) {
   const [assignDept, setAssignDept] = useState<DepartmentCode | null>(null);
   const [statusDept, setStatusDept] = useState<DepartmentCode | null>(null);
   const [editOpen, setEditOpen] = useState(false);
-  const [number, setNumber] = useState(order.order_number);
-  const [replacement, setReplacement] = useState<UploadFile | null>(null);
-  const [editError, setEditError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setNumber(order.order_number);
-    setReplacement(null);
-    setEditError(null);
-  }, [order.order_number]);
 
   const canUpdate = can('production.update_status');
   const adminScope = hasScope('production.update_status', 'ALL');
@@ -288,54 +276,6 @@ function OrderDetails({ order }: { order: Order }) {
         },
       ],
     );
-  };
-
-  const saveEdit = () => {
-    setEditError(null);
-    const trimmed = number.trim();
-    if (!trimmed) {
-      setEditError('Order number is required.');
-      return;
-    }
-    if (
-      trimmed.length > ORDER_NUMBER_MAX_LENGTH ||
-      !ORDER_NUMBER_PATTERN.test(trimmed)
-    ) {
-      setEditError(
-        'Use letters, digits, spaces, hyphens or underscores, starting with a letter or digit (max 64 characters).',
-      );
-      return;
-    }
-    update.mutate(
-      {
-        order_number: trimmed,
-        ...(replacement ? { original_image: replacement } : {}),
-      },
-      {
-        onSuccess: () => {
-          setEditOpen(false);
-          Alert.alert(
-            'Order updated',
-            replacement
-              ? 'The first image was replaced and its card regenerated.'
-              : 'The order number was updated and every generated card regenerated.',
-          );
-        },
-        onError: (error) => setEditError(errorSummary(error)),
-      },
-    );
-  };
-
-  const chooseReplacement = async () => {
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) return;
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      allowsMultipleSelection: false,
-      quality: 1,
-    });
-    if (result.canceled || result.assets.length === 0) return;
-    setReplacement(toUploadFile(result.assets[0]!));
   };
 
   return (
@@ -484,51 +424,128 @@ function OrderDetails({ order }: { order: Order }) {
         />
       ) : null}
 
-      <ModalSheet
+      <EditOrderSheet
+        key={editOpen ? 'open' : 'closed'}
         visible={editOpen}
-        title="Edit order"
-        description="Replacing the first image regenerates its card. Statuses are never edited here."
+        order={order}
         onClose={() => setEditOpen(false)}
-        footer={
-          <>
-            {editError ? (
-              <ThemedText type="small" style={styles.error}>
-                {editError}
-              </ThemedText>
-            ) : null}
-            <Button
-              label={update.isPending ? 'Saving…' : 'Save changes'}
-              loading={update.isPending}
-              onPress={saveEdit}
-            />
-          </>
-        }
-      >
-        <TextField
-          label="Order number"
-          value={number}
-          onChangeText={setNumber}
-          autoCapitalize="characters"
-          autoCorrect={false}
-        />
-        <Button
-          label={replacement ? `Selected: ${replacement.name}` : 'Choose replacement first image'}
-          variant="secondary"
-          onPress={() => void chooseReplacement()}
-        />
-        {replacement ? (
-          <Pressable onPress={() => setReplacement(null)} accessibilityRole="button">
-            <ThemedText type="small" style={[styles.error, { color: theme.textSecondary }]}>
-              Remove selected replacement
-            </ThemedText>
-          </Pressable>
-        ) : null}
-        <ThemedText type="small" themeColor="textSecondary">
-          Changing the number regenerates every card. Adding images extends this
-          same order and never creates another one.
-        </ThemedText>
-      </ModalSheet>
+      />
     </ScrollView>
+  );
+}
+
+type EditOrderSheetProps = {
+  visible: boolean;
+  order: Order;
+  onClose: () => void;
+};
+
+/**
+ * Edit sheet for the order number and first image.
+ *
+ * Mounted when the sheet opens so the draft starts from the current record
+ * without a state-resetting effect; closing remounts it clean.
+ */
+function EditOrderSheet({ visible, order, onClose }: EditOrderSheetProps) {
+  const theme = useTheme();
+  const update = useUpdateOrder(order.id);
+  const [number, setNumber] = useState(order.order_number);
+  const [replacement, setReplacement] = useState<UploadFile | null>(null);
+  const [editError, setEditError] = useState<string | null>(null);
+
+  const saveEdit = () => {
+    setEditError(null);
+    const trimmed = number.trim();
+    if (!trimmed) {
+      setEditError('Order number is required.');
+      return;
+    }
+    if (
+      trimmed.length > ORDER_NUMBER_MAX_LENGTH ||
+      !ORDER_NUMBER_PATTERN.test(trimmed)
+    ) {
+      setEditError(
+        'Use letters, digits, spaces, hyphens or underscores, starting with a letter or digit (max 64 characters).',
+      );
+      return;
+    }
+    update.mutate(
+      {
+        order_number: trimmed,
+        ...(replacement ? { original_image: replacement } : {}),
+      },
+      {
+        onSuccess: () => {
+          onClose();
+          Alert.alert(
+            'Order updated',
+            replacement
+              ? 'The first image was replaced and its card regenerated.'
+              : 'The order number was updated and every generated card regenerated.',
+          );
+        },
+        onError: (error) => setEditError(errorSummary(error)),
+      },
+    );
+  };
+
+  const chooseReplacement = async () => {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) return;
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsMultipleSelection: false,
+      quality: 1,
+    });
+    if (result.canceled || result.assets.length === 0) return;
+    setReplacement(toUploadFile(result.assets[0]!));
+  };
+
+  return (
+    <ModalSheet
+      visible={visible}
+      title="Edit order"
+      description="Replacing the first image regenerates its card. Statuses are never edited here."
+      onClose={onClose}
+      footer={
+        <>
+          {editError ? (
+            <ThemedText type="small" style={styles.error}>
+              {editError}
+            </ThemedText>
+          ) : null}
+          <Button
+            label={update.isPending ? 'Saving…' : 'Save changes'}
+            loading={update.isPending}
+            onPress={saveEdit}
+          />
+        </>
+      }
+    >
+      <TextField
+        label="Order number"
+        value={number}
+        onChangeText={setNumber}
+        autoCapitalize="characters"
+        autoCorrect={false}
+      />
+      <Button
+        label={replacement ? `Selected: ${replacement.name}` : 'Choose replacement first image'}
+        variant="secondary"
+        onPress={() => void chooseReplacement()}
+      />
+      {replacement ? (
+        <Pressable onPress={() => setReplacement(null)} accessibilityRole="button">
+          <ThemedText type="small" style={[styles.error, { color: theme.textSecondary }]}>
+            Remove selected replacement
+          </ThemedText>
+        </Pressable>
+      ) : null}
+      <ThemedText type="small" themeColor="textSecondary">
+        Changing the number regenerates every card. Adding images extends this
+        same order and never creates another one.
+      </ThemedText>
+    </ModalSheet>
   );
 }
 

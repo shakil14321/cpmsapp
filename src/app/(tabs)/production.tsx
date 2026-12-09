@@ -471,7 +471,7 @@ function MyWork() {
             accessibilityRole="button"
             accessibilityLabel="Refresh my work"
           >
-            <ThemedText type="small" style={styles.refresh}>
+            <ThemedText type="small" themeColor="text" style={styles.refresh}>
               {query.isFetching ? 'Refreshing…' : 'Refresh'}
             </ThemedText>
           </Pressable>

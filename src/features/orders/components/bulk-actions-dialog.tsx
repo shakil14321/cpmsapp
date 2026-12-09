@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -29,6 +29,16 @@ const STATUSES: { value: ProductionStatus; label: string }[] = [
   { value: 'COMPLETED', label: 'Completed' },
 ];
 
+type BulkActionsDialogProps = {
+  visible: boolean;
+  mode: 'status' | 'assign';
+  onClose: () => void;
+  count: number;
+  selection: SelectionResolveInput;
+  params: OrderListParams;
+  onCompleted: () => void;
+};
+
 /**
  * One dialog for both bulk actions.
  *
@@ -37,7 +47,12 @@ const STATUSES: { value: ProductionStatus; label: string }[] = [
  * updated / unchanged / skipped counts so a partial batch is never shown as a
  * clean success.
  */
-export function BulkActionsDialog({
+export function BulkActionsDialog(props: BulkActionsDialogProps) {
+  // Remount on open so department/status/note start clean without an effect.
+  return <BulkActionsDialogBody key={props.visible ? 'open' : 'closed'} {...props} />;
+}
+
+function BulkActionsDialogBody({
   visible,
   mode,
   onClose,
@@ -45,15 +60,7 @@ export function BulkActionsDialog({
   selection,
   params,
   onCompleted,
-}: {
-  visible: boolean;
-  mode: 'status' | 'assign';
-  onClose: () => void;
-  count: number;
-  selection: SelectionResolveInput;
-  params: OrderListParams;
-  onCompleted: () => void;
-}) {
+}: BulkActionsDialogProps) {
   const theme = useTheme();
   const statusMutation = useBulkUpdateStatus(params);
   const assignMutation = useBulkAssign();
@@ -68,23 +75,6 @@ export function BulkActionsDialog({
     department,
     visible && mode === 'assign',
   );
-
-  useEffect(() => {
-    if (visible) {
-      setDepartment('CUTTING');
-      setStatus('COMPLETED');
-      setNote('');
-      setEmployeeId(null);
-      setSearch('');
-      setError(null);
-    }
-  }, [visible]);
-
-  // Eligibility is department-specific; changing department invalidates the
-  // current choice.
-  useEffect(() => {
-    setEmployeeId(null);
-  }, [department]);
 
   const pending = statusMutation.isPending || assignMutation.isPending;
   const label = department === 'CUTTING' ? 'cutting' : 'operator';
@@ -186,7 +176,12 @@ export function BulkActionsDialog({
         label="Department"
         options={DEPARTMENTS}
         value={department}
-        onChange={setDepartment}
+        onChange={(next) => {
+          setDepartment(next);
+          // Eligibility is department-specific; changing it invalidates the
+          // current choice.
+          setEmployeeId(null);
+        }}
       />
 
       {mode === 'status' ? (
@@ -236,6 +231,7 @@ export function BulkActionsDialog({
                     key={employee.id}
                     onPress={() => setEmployeeId(employee.id)}
                     accessibilityRole="button"
+                    accessibilityLabel={employee.full_name}
                     accessibilityState={{ selected: active }}
                     style={[
                       styles.option,

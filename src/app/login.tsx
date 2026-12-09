@@ -18,10 +18,16 @@ import { TextField } from '@/components/ui/text-field';
 import { Spacing } from '@/constants/theme';
 import { loginSchema, type LoginInput } from '@/features/auth/schemas';
 import { useSession } from '@/features/auth/session';
+import { useTheme } from '@/hooks/use-theme';
 import { applyApiError } from '@/lib/utils/form-errors';
+import { useUiStore } from '@/store/use-ui-store';
+import { Space, Typography } from '@/theme';
 
 export default function LoginScreen() {
   const { status, login } = useSession();
+  const theme = useTheme();
+  const sessionExpired = useUiStore((state) => state.sessionExpired);
+  const clearSessionExpired = useUiStore((state) => state.clearSessionExpired);
   const [serverError, setServerError] = useState<string | null>(null);
   const [retryIn, setRetryIn] = useState(0);
 
@@ -48,6 +54,7 @@ export default function LoginScreen() {
 
   const onSubmit = handleSubmit(async (values) => {
     setServerError(null);
+    clearSessionExpired();
     try {
       await login(values.identifier, values.password);
       router.replace('/');
@@ -85,6 +92,25 @@ export default function LoginScreen() {
               Use your POMS email address or username.
             </ThemedText>
           </View>
+
+          {sessionExpired && !serverError ? (
+            <View
+              accessibilityRole="alert"
+              style={[
+                styles.notice,
+                {
+                  backgroundColor: theme.colors.tone.warning.bg,
+                  borderColor: theme.colors.tone.warning.border,
+                },
+              ]}
+            >
+              <ThemedText
+                style={[Typography.caption, { color: theme.colors.tone.warning.fg }]}
+              >
+                Your session expired. Sign in again to continue.
+              </ThemedText>
+            </View>
+          ) : null}
 
           <FormError
             message={
@@ -170,6 +196,12 @@ const styles = StyleSheet.create({
   },
   fields: {
     gap: Spacing.three,
+  },
+  notice: {
+    borderWidth: 1,
+    borderRadius: Space[2],
+    paddingHorizontal: Space[3],
+    paddingVertical: Space[2],
   },
   link: {
     textAlign: 'center',

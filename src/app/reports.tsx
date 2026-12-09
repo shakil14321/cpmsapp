@@ -1,8 +1,7 @@
-import { router, type Href } from 'expo-router';
+import { router, Stack, type Href } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { RequirePermission } from '@/components/guards/require-permission';
-import { ScreenHeader } from '@/components/layout/screen-header';
 import { ThemedText } from '@/components/themed-text';
 import { Card } from '@/components/ui/card';
 import { Spacing } from '@/constants/theme';
@@ -14,7 +13,7 @@ function ReportsHome() {
 
   return (
     <View style={styles.screen}>
-      <ScreenHeader title="Reports" />
+      <Stack.Screen options={{ title: 'Reports' }} />
       <ScrollView contentContainerStyle={styles.content}>
         {canViewTargets ? (
           <Pressable
@@ -61,11 +60,11 @@ export default function ReportsTabScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    paddingTop: Spacing.two,
   },
   content: {
     padding: Spacing.three,
     gap: Spacing.two,
+    paddingBottom: Spacing.six,
   },
   card: {
     padding: Spacing.three,
