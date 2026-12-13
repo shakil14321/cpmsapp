@@ -1,7 +1,14 @@
 import { get, patch, post, pruneParams } from '@/lib/api/client';
 import type { Paginated } from '@/lib/api/types';
 
-import type { EmployeeTarget, TargetInput, TargetListParams } from './types';
+import type {
+  EmployeeTarget,
+  Holiday,
+  HolidayListParams,
+  TargetInput,
+  TargetListParams,
+  TargetSettings,
+} from './types';
 
 /**
  * Employee targets.
@@ -20,4 +27,15 @@ export const targetsApi = {
 
   update: (id: string, input: Partial<TargetInput>) =>
     patch<EmployeeTarget>(`/targets/${id}/`, input),
+};
+
+/** Centralized holiday calendar (read-only for regular employees). */
+export const holidaysApi = {
+  list: (params: HolidayListParams = {}) =>
+    get<Paginated<Holiday>>('/holidays/', pruneParams({ ...params })),
+};
+
+/** Shared weekly off-day configuration. */
+export const targetSettingsApi = {
+  get: () => get<TargetSettings>('/targets/settings/'),
 };

@@ -4,13 +4,15 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 
-import { targetsApi } from './api';
-import type { TargetInput, TargetListParams } from './types';
+import { holidaysApi, targetsApi, targetSettingsApi } from './api';
+import type { HolidayListParams, TargetInput, TargetListParams } from './types';
 
 export const targetKeys = {
   all: ['targets'] as const,
   list: (params: TargetListParams) => ['targets', 'list', params] as const,
   detail: (id: string) => ['targets', 'detail', id] as const,
+  holidays: (params: HolidayListParams) => ['targets', 'holidays', params] as const,
+  settings: ['targets', 'settings'] as const,
 };
 
 /** Target list, filtered and ordered server-side. */
@@ -29,6 +31,24 @@ export function useTarget(id: string | undefined) {
     queryKey: targetKeys.detail(id ?? ''),
     queryFn: () => targetsApi.get(id as string),
     enabled: Boolean(id),
+  });
+}
+
+/** Holiday calendar for the requested year. */
+export function useHolidays(params: HolidayListParams = {}) {
+  return useQuery({
+    queryKey: targetKeys.holidays(params),
+    queryFn: () => holidaysApi.list(params),
+    placeholderData: (previous) => previous,
+  });
+}
+
+/** Weekly off-day setting (readable by every target viewer). */
+export function useTargetSettings() {
+  return useQuery({
+    queryKey: targetKeys.settings,
+    queryFn: () => targetSettingsApi.get(),
+    staleTime: 60_000,
   });
 }
 

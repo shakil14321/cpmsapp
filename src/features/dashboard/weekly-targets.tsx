@@ -64,6 +64,27 @@ export function WeeklyTargets({ employeeId, window, rangeName }: WeeklyTargetsPr
 
   const rows = report.data;
 
+  // Group targets by period type: Daily / Weekly / Monthly
+  const dailyRows: typeof rows = [];
+  const weeklyRows: typeof rows = [];
+  const monthlyRows: typeof rows = [];
+
+  for (const row of rows) {
+    switch (row.period_type) {
+      case 'DAILY':
+        dailyRows.push(row);
+        break;
+      case 'WEEKLY':
+        weeklyRows.push(row);
+        break;
+      case 'MONTHLY':
+        monthlyRows.push(row);
+        break;
+      default:
+        break;
+    }
+  }
+
   return (
     <Card style={styles.card}>
       <View style={styles.header}>
@@ -75,68 +96,197 @@ export function WeeklyTargets({ employeeId, window, rangeName }: WeeklyTargetsPr
         ) : null}
       </View>
 
-      {rows.map((row) => {
-        // In-range progress is earned-in-window over the configured target,
-        // capped exactly like the server caps the whole-period figure.
-        const rangePercent = row.target_count
-          ? Math.min(
-              100,
-              Math.round((row.achieved_in_window / row.target_count) * 100),
-            )
-          : 0;
-        // Server-computed and already capped at 100; never derived here.
-        const periodPercent = Math.round(row.achievement_percent);
-        const barPercent = windowed ? rangePercent : periodPercent;
+            {dailyRows.length > 0 ? (
+        <View style={styles.dailyCard}>
+          <ThemedText type="smallBold" style={{ fontSize: 14, marginBottom: Spacing.half }}>
+            Daily targets
+          </ThemedText>
+          {dailyRows.map((row) => {
+            const rangePercent = row.target_count
+              ? Math.min(100, Math.round((row.achieved_in_window / row.target_count) * 100))
+              : 0;
+            const periodPercent = Math.round(row.achievement_percent);
+            const barPercent = windowed ? rangePercent : periodPercent;
 
-        return (
-          <View key={row.target_id} style={styles.row}>
-            <View style={styles.info}>
-              <ThemedText type="small" numberOfLines={1}>
-                {row.employee.full_name}
-              </ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                {row.department} · {row.period_type} · {row.start_date} – {row.end_date}
-              </ThemedText>
-            </View>
-            <View style={styles.progress}>
-              <View
-                style={[
-                  styles.barTrack,
-                  { backgroundColor: theme.colors.tone.progress.bg },
-                ]}
-              >
-                <View
-                  style={[
-                    styles.barFill,
-                    {
-                      width: `${Math.min(100, barPercent)}%`,
-                      backgroundColor: theme.colors.tone.progress.fg,
-                    },
-                  ]}
-                />
-              </View>
-              {windowed ? (
-                <>
-                  <ThemedText type="smallBold">
-                    {formatNumber(row.achieved_in_window)} /{' '}
-                    {formatNumber(row.target_count)} in {rangeLabel} (
-                    {rangePercent}%)
+            return (
+              <View key={row.target_id} style={styles.row}>
+                <View style={styles.info}>
+                  <ThemedText type="small" numberOfLines={1}>
+                    {row.employee.full_name}
                   </ThemedText>
                   <ThemedText type="small" themeColor="textSecondary">
-                    Whole period: {formatNumber(row.achieved)} /{' '}
-                    {formatNumber(row.target_count)} ({periodPercent}%)
+                    {row.department} · {row.period_type} · {row.start_date} – {row.end_date}
                   </ThemedText>
-                </>
-              ) : (
-                <ThemedText type="small" themeColor="textSecondary">
-                  {formatNumber(row.achieved)} / {formatNumber(row.target_count)} (
-                  {periodPercent}%)
-                </ThemedText>
-              )}
-            </View>
-          </View>
-        );
-      })}
+                </View>
+                <View style={styles.progress}>
+                  <View
+                    style={[
+                      styles.barTrack,
+                      { backgroundColor: theme.colors.tone.progress.bg },
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.barFill,
+                        {
+                          width: `${Math.min(100, barPercent)}%`,
+                          backgroundColor: theme.colors.tone.progress.fg,
+                        },
+                      ]}
+                    />
+                  </View>
+                  {windowed ? (
+                    <>
+                      <ThemedText type="smallBold">
+                        {formatNumber(row.achieved_in_window)} /{' '}
+                        {formatNumber(row.target_count)} in {rangeLabel} (
+                        {rangePercent}%)
+                      </ThemedText>
+                      <ThemedText type="small" themeColor="textSecondary">
+                        Whole period: {formatNumber(row.achieved)} /{' '}
+                        {formatNumber(row.target_count)} ({periodPercent}%)
+                      </ThemedText>
+                    </>
+                  ) : (
+                    <ThemedText type="small" themeColor="textSecondary">
+                      {formatNumber(row.achieved)} / {formatNumber(row.target_count)} (
+                        {periodPercent}%)
+                    </ThemedText>
+                  )}
+                </View>
+              </View>
+            );
+          })}
+        </View>
+      ) : null}
+
+            {weeklyRows.length > 0 ? (
+        <View style={styles.weeklyCard}>
+          <ThemedText type="smallBold" style={{ fontSize: 14, marginBottom: Spacing.half }}>
+            Weekly targets
+          </ThemedText>
+          {weeklyRows.map((row) => {
+            const rangePercent = row.target_count
+              ? Math.min(100, Math.round((row.achieved_in_window / row.target_count) * 100))
+              : 0;
+            const periodPercent = Math.round(row.achievement_percent);
+            const barPercent = windowed ? rangePercent : periodPercent;
+
+            return (
+              <View key={row.target_id} style={styles.row}>
+                <View style={styles.info}>
+                  <ThemedText type="small" numberOfLines={1}>
+                    {row.employee.full_name}
+                  </ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {row.department} · {row.period_type} · {row.start_date} – {row.end_date}
+                  </ThemedText>
+                </View>
+                <View style={styles.progress}>
+                  <View
+                    style={[
+                      styles.barTrack,
+                      { backgroundColor: theme.colors.tone.progress.bg },
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.barFill,
+                        {
+                          width: `${Math.min(100, barPercent)}%`,
+                          backgroundColor: theme.colors.tone.progress.fg,
+                        },
+                      ]}
+                    />
+                  </View>
+                  {windowed ? (
+                    <>
+                      <ThemedText type="smallBold">
+                        {formatNumber(row.achieved_in_window)} /{' '}
+                        {formatNumber(row.target_count)} in {rangeLabel} (
+                        {rangePercent}%)
+                      </ThemedText>
+                      <ThemedText type="small" themeColor="textSecondary">
+                        Whole period: {formatNumber(row.achieved)} /{' '}
+                        {formatNumber(row.target_count)} ({periodPercent}%)
+                      </ThemedText>
+                    </>
+                  ) : (
+                    <ThemedText type="small" themeColor="textSecondary">
+                      {formatNumber(row.achieved)} / {formatNumber(row.target_count)} (
+                        {periodPercent}%)
+                    </ThemedText>
+                  )}
+                </View>
+              </View>
+            );
+          })}
+        </View>
+      ) : null}
+
+            {monthlyRows.length > 0 ? (
+        <View style={styles.monthlyCard}>
+          <ThemedText type="smallBold" style={{ fontSize: 14, marginBottom: Spacing.half }}>
+            Monthly targets
+          </ThemedText>
+          {monthlyRows.map((row) => {
+            const rangePercent = row.target_count
+              ? Math.min(100, Math.round((row.achieved_in_window / row.target_count) * 100))
+              : 0;
+            const periodPercent = Math.round(row.achievement_percent);
+            const barPercent = windowed ? rangePercent : periodPercent;
+
+            return (
+              <View key={row.target_id} style={styles.row}>
+                <View style={styles.info}>
+                  <ThemedText type="small" numberOfLines={1}>
+                    {row.employee.full_name}
+                  </ThemedText>
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {row.department} · {row.period_type} · {row.start_date} – {row.end_date}
+                  </ThemedText>
+                </View>
+                <View style={styles.progress}>
+                  <View
+                    style={[
+                      styles.barTrack,
+                      { backgroundColor: theme.colors.tone.progress.bg },
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.barFill,
+                        {
+                          width: `${Math.min(100, barPercent)}%`,
+                          backgroundColor: theme.colors.tone.progress.fg,
+                        },
+                      ]}
+                    />
+                  </View>
+                  {windowed ? (
+                    <>
+                      <ThemedText type="smallBold">
+                        {formatNumber(row.achieved_in_window)} /{' '}
+                        {formatNumber(row.target_count)} in {rangeLabel} (
+                        {rangePercent}%)
+                      </ThemedText>
+                      <ThemedText type="small" themeColor="textSecondary">
+                        Whole period: {formatNumber(row.achieved)} /{' '}
+                        {formatNumber(row.target_count)} ({periodPercent}%)
+                      </ThemedText>
+                    </>
+                  ) : (
+                    <ThemedText type="small" themeColor="textSecondary">
+                      {formatNumber(row.achieved)} / {formatNumber(row.target_count)} (
+                        {periodPercent}%)
+                    </ThemedText>
+                  )}
+                </View>
+              </View>
+            );
+          })}
+        </View>
+      ) : null}
     </Card>
   );
 }
@@ -170,5 +320,23 @@ const styles = StyleSheet.create({
   barFill: {
     height: '100%',
     borderRadius: 4,
+  },
+  dailyCard: {
+    marginBottom: Spacing.two,
+    paddingBottom: Spacing.two,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#D9E923',
+  },
+  weeklyCard: {
+    marginBottom: Spacing.two,
+    paddingBottom: Spacing.two,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#D9E923',
+  },
+  monthlyCard: {
+    marginBottom: Spacing.two,
+    paddingBottom: Spacing.two,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#D9E923',
   },
 });

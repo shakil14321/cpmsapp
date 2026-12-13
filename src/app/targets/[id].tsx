@@ -66,7 +66,19 @@ function TargetDetail({ target }: { target: EmployeeTarget }) {
           <Stat label="Target" value={formatNumber(target.target_count)} />
           <Stat label="Achieved" value={formatNumber(target.achieved_count)} />
           <Stat label="Remaining" value={formatNumber(remaining)} />
+          <Stat label="Over" value={formatNumber(target.overachievement)} />
         </View>
+
+        {target.base_target !== null &&
+        target.base_target !== target.target_count ? (
+          <ThemedText type="small" themeColor="textSecondary">
+            Weekly target adjusted from a base of{' '}
+            {formatNumber(target.base_target)} to{' '}
+            {formatNumber(target.target_count)} because{' '}
+            {target.excluded_dates.length} working day(s) were excluded. Elapsed
+            days are never removed retrospectively.
+          </ThemedText>
+        ) : null}
 
         {frozen ? (
           <ThemedText type="small" themeColor="textSecondary">
@@ -85,6 +97,16 @@ function TargetDetail({ target }: { target: EmployeeTarget }) {
         />
         <Field label="Department" value={humanize(target.department)} />
         <Field label="Period type" value={humanize(target.period_type)} />
+        {target.working_days !== null ? (
+          <Field
+            label="Eligible working days"
+            value={formatNumber(target.working_days)}
+          />
+        ) : null}
+        <Field
+          label="Source"
+          value={target.is_managed ? 'Recurring configuration' : 'Manual target'}
+        />
         <Field
           label="Date range"
           value={`${formatDate(target.start_date)} – ${formatDate(

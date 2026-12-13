@@ -123,6 +123,13 @@ export const MORE_SECTIONS: NavSection[] = [
         description: 'Production figures and report screens',
         permissions: ['reports.view_reports', 'targets.view_targets'],
       },
+      {
+        label: 'Holidays',
+        to: '/holidays',
+        icon: 'targets',
+        description: 'Holiday calendar and weekly off-day',
+        permissions: ['holidays.view_holidays'],
+      },
     ],
   },
   {
