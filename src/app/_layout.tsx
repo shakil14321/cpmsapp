@@ -97,7 +97,8 @@ export default function RootLayout() {
             <Stack.Screen name="employees/new" options={{ title: 'New employee' }} />
             <Stack.Screen name="reports" options={{ title: 'Reports' }} />
             <Stack.Screen name="targets/[id]" options={{ title: 'Target' }} />
-            <Stack.Screen name="targets/form" options={{ title: 'Target' }} />
+            <Stack.Screen name="targets/new" options={{ title: 'New target' }} />
+            <Stack.Screen name="targets/edit" options={{ title: 'Edit target' }} />
 
             {/* Administration. */}
             <Stack.Screen name="admin/roles/index" options={{ title: 'Roles' }} />

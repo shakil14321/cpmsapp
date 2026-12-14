@@ -10,16 +10,19 @@ import {
 } from 'react-native';
 
 import { LoadingView, StateView } from '@/components/feedback/screen-states';
+import { useSession } from '@/features/auth/session';
 import { RequirePermission } from '@/components/guards/require-permission';
 import { ScreenHeader } from '@/components/layout/screen-header';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Spacing } from '@/constants/theme';
-import { useSession } from '@/features/auth/session';
 import { TargetProgress } from '@/features/targets/components/target-progress';
-import { useTargets } from '@/features/targets/hooks';
-import type { EmployeeTarget } from '@/features/targets/types';
+import { useTargetConfigurations, useTargets } from '@/features/targets/hooks';
+import type {
+  EmployeeTarget,
+  TargetConfiguration,
+} from '@/features/targets/types';
 import { useTheme } from '@/hooks/use-theme';
 import { errorMessage } from '@/lib/api/errors';
 import {
@@ -156,8 +159,72 @@ function TargetRow({ target }: { target: EmployeeTarget }) {
   );
 }
 
+function ScheduledCard({
+  configurations,
+  onOpen,
+}: {
+  configurations: TargetConfiguration[];
+  onOpen?: (configurationId: string) => void;
+}) {
+  return (
+    <Card variant="alt" style={styles.scheduled}>
+      <ThemedText type="smallBold">Scheduled changes</ThemedText>
+      <ThemedText type="small" themeColor="textSecondary">
+        These targets repeat automatically. A new daily or weekly value starts
+        on the date shown.{onOpen ? ' Tap a target to edit it.' : ''}
+      </ThemedText>
+      {configurations.map((configuration) => {
+        const starts = [
+          configuration.next_daily_effective
+            ? `Daily ${formatDate(configuration.next_daily_effective)}`
+            : null,
+          configuration.next_weekly_effective
+            ? `Weekly ${formatDate(configuration.next_weekly_effective)}`
+            : null,
+        ].filter(Boolean);
+        return (
+          <Pressable
+            key={configuration.id}
+            disabled={!onOpen}
+            accessibilityRole={onOpen ? 'button' : undefined}
+            accessibilityLabel={
+              onOpen
+                ? `Edit target for ${configuration.employee.full_name}`
+                : undefined
+            }
+            onPress={() => onOpen?.(configuration.id)}
+            style={({ pressed }) => [
+              styles.scheduledRow,
+              pressed && styles.pressed,
+            ]}
+          >
+            <View style={styles.rowTitles}>
+              <ThemedText type="smallBold" numberOfLines={1}>
+                {configuration.employee.full_name}
+              </ThemedText>
+              <ThemedText
+                type="small"
+                themeColor="textSecondary"
+                numberOfLines={1}
+              >
+                {humanize(configuration.department)} · Daily{' '}
+                {formatNumber(configuration.daily_target)} · Weekly{' '}
+                {formatNumber(configuration.weekly_target)}
+              </ThemedText>
+            </View>
+            <ThemedText type="small" themeColor="textSecondary">
+              Next: {starts.join(' · ')}
+            </ThemedText>
+          </Pressable>
+        );
+      })}
+    </Card>
+  );
+}
+
 function TargetsList() {
   const { can } = useSession();
+  const canManage = can('targets.manage_targets');
   const [department, setDepartment] = useState<DepartmentCode | null>(null);
   const [periodType, setPeriodType] = useState<PeriodType | null>(null);
   const [ordering, setOrdering] = useState(DEFAULT_ORDERING);
@@ -176,6 +243,18 @@ function TargetsList() {
   );
 
   const query = useTargets(params);
+  const configurations = useTargetConfigurations({
+    status: 'ACTIVE',
+    page_size: 50,
+  });
+
+  // A configuration created today has no period yet, so it is shown here with
+  // its start dates. Configurations that already run are in the list itself.
+  const scheduled = (configurations.data?.results ?? []).filter(
+    (configuration) =>
+      configuration.next_daily_effective !== null ||
+      configuration.next_weekly_effective !== null,
+  );
 
   const targets = query.data?.results ?? [];
   const count = query.data?.count ?? 0;
@@ -185,7 +264,7 @@ function TargetsList() {
   const onRefresh = async () => {
     setRefreshing(true);
     try {
-      await query.refetch();
+      await Promise.all([query.refetch(), configurations.refetch()]);
     } finally {
       setRefreshing(false);
     }
@@ -197,14 +276,18 @@ function TargetsList() {
         title="Targets"
         subtitle={query.data ? `${formatNumber(count)} total` : 'Loading…'}
         right={
-          can('targets.manage_targets') ? (
-            <Button
-              label="New"
-              size="sm"
-              variant="accent"
-              onPress={() => router.push('/targets/form' as Href)}
-            />
-          ) : undefined
+          canManage ? (
+            <Pressable
+              onPress={() => router.push('/targets/new' as Href)}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Create target configuration"
+            >
+              <ThemedText type="small" themeColor="text" style={styles.link}>
+                New
+              </ThemedText>
+            </Pressable>
+          ) : null
         }
       />
 
@@ -281,6 +364,21 @@ function TargetsList() {
           keyExtractor={(target) => target.id}
           renderItem={({ item }) => <TargetRow target={item} />}
           contentContainerStyle={styles.listContent}
+          ListHeaderComponent={
+            scheduled.length > 0 ? (
+              <ScheduledCard
+                configurations={scheduled}
+                onOpen={
+                  canManage
+                    ? (configurationId) =>
+                        router.push(
+                          `/targets/edit?configurationId=${configurationId}` as Href,
+                        )
+                    : undefined
+                }
+              />
+            ) : undefined
+          }
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -294,7 +392,11 @@ function TargetsList() {
                 description={
                   hasFilters
                     ? 'Clear the department or period filter to see all targets.'
-                    : 'Targets are created on the web client; they appear here once one exists for an employee.'
+                    : scheduled.length > 0
+                      ? 'The scheduled targets above have no period yet. Each period appears here on its start date.'
+                      : canManage
+                        ? 'Tap New to set a daily and weekly target. Its first period starts today.'
+                        : 'Targets are generated from recurring configurations and appear here once a period exists for an employee.'
                 }
               />
             </View>
@@ -332,8 +434,9 @@ function TargetsList() {
  * Employee target list.
  *
  * Reads `GET /targets/`, scoped server-side by the caller's
- * `targets.view_targets` scope. Targets are created and edited on the web
- * client (`targets.manage_targets`); this screen is read-only.
+ * `targets.view_targets` scope. Periods are generated by recurring
+ * configurations (or preserved legacy rows); this screen is read-only and
+ * never creates or edits a target.
  */
 export default function TargetsScreen() {
   return (
@@ -384,6 +487,16 @@ const styles = StyleSheet.create({
   rowTitles: {
     gap: 2,
   },
+  scheduled: {
+    padding: Spacing.three,
+    gap: Spacing.two,
+  },
+  scheduledRow: {
+    gap: Spacing.one,
+    paddingTop: Spacing.two,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(127, 127, 127, 0.35)',
+  },
   empty: {
     flex: 1,
     minHeight: 240,
@@ -404,5 +517,9 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.85,
+  },
+  link: {
+    color: '#3C87F7',
+    fontWeight: '600',
   },
 });

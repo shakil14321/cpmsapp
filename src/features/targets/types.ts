@@ -27,16 +27,6 @@ export interface EmployeeTarget {
   overachievement: number;
 }
 
-/** `EmployeeTargetWriteSerializer` — legacy manual periods only. */
-export interface TargetInput {
-  employee: string;
-  department: DepartmentCode;
-  period_type: PeriodType;
-  start_date: string;
-  end_date: string;
-  target_count: number;
-}
-
 /** Query parameters accepted by `GET /targets/` (filter + ordering fields). */
 export interface TargetListParams {
   page?: number;
@@ -49,6 +39,63 @@ export interface TargetListParams {
 }
 
 export type HolidayType = 'GOVERNMENT' | 'FACTORY';
+
+export type TargetStatus = 'ACTIVE' | 'PAUSED' | 'INACTIVE';
+
+/**
+ * A recurring target configuration — the only object that creates periods.
+ *
+ * The backend decides the effective dates (`daily_periods_from`,
+ * `weekly_periods_from`); the client never sends them.
+ */
+export interface TargetConfiguration {
+  id: string;
+  employee: UserRef;
+  department: DepartmentCode;
+  status: TargetStatus;
+  daily_target: number;
+  weekly_target: number;
+  daily_periods_from: string;
+  weekly_periods_from: string;
+  next_daily_effective: string | null;
+  next_weekly_effective: string | null;
+  notes: string;
+  created_by: UserRef | null;
+  updated_by: UserRef | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Query parameters accepted by `GET /target-configurations/`. */
+export interface TargetConfigurationListParams {
+  page?: number;
+  page_size?: number;
+  ordering?: string;
+  employee?: string;
+  department?: DepartmentCode;
+  status?: TargetStatus;
+}
+
+/**
+ * Input for `PATCH /target-configurations/{id}/`.
+ *
+ * A change is effective-dated by the backend: a new daily value starts
+ * tomorrow, a new weekly value next Monday. The current period is not rewritten.
+ */
+export interface TargetConfigurationUpdateInput {
+  daily_target?: number;
+  weekly_target?: number;
+  notes?: string;
+}
+
+/** Input for `POST /target-configurations/`. */
+export interface TargetConfigurationInput {
+  employee: string;
+  department: DepartmentCode;
+  daily_target: number;
+  weekly_target: number;
+  notes?: string;
+}
 
 export interface Holiday {
   id: string;
