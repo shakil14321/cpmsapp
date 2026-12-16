@@ -17,7 +17,7 @@ import {
 } from '@/features/targets/hooks';
 import type { TargetConfiguration } from '@/features/targets/types';
 import { errorSummary } from '@/lib/api/errors';
-import { formatDate, humanize } from '@/lib/utils/format';
+import { formatDate, formatNumber, humanize } from '@/lib/utils/format';
 
 function Field({ label, value }: { label: string; value: string }) {
   return (
@@ -112,16 +112,28 @@ function EditForm({ configuration }: { configuration: TargetConfiguration }) {
         />
         <Field label="Department" value={humanize(configuration.department)} />
         <Field label="Status" value={humanize(configuration.status)} />
+        {!configuration.daily_started ? (
+          <Field
+            label="Daily starts"
+            value={`${formatNumber(configuration.daily_target)} on ${formatDate(configuration.daily_periods_from)}`}
+          />
+        ) : null}
+        {!configuration.weekly_started ? (
+          <Field
+            label="Weekly starts"
+            value={`${formatNumber(configuration.weekly_target)} on ${formatDate(configuration.weekly_periods_from)}`}
+          />
+        ) : null}
         {configuration.next_daily_effective ? (
           <Field
             label="Next daily change"
-            value={formatDate(configuration.next_daily_effective)}
+            value={`${formatNumber(configuration.pending_daily_target ?? configuration.daily_target)} on ${formatDate(configuration.next_daily_effective)}`}
           />
         ) : null}
         {configuration.next_weekly_effective ? (
           <Field
             label="Next weekly change"
-            value={formatDate(configuration.next_weekly_effective)}
+            value={`${formatNumber(configuration.pending_weekly_target ?? configuration.weekly_target)} on ${formatDate(configuration.next_weekly_effective)}`}
           />
         ) : null}
       </Card>
@@ -129,8 +141,9 @@ function EditForm({ configuration }: { configuration: TargetConfiguration }) {
       <Card style={styles.card}>
         <ThemedText type="smallBold">How a change applies</ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
-          A new daily value starts tomorrow and a new weekly value next Monday.
-          A period that already runs is never rewritten.
+          A new daily value starts tomorrow and a new weekly value next Monday,
+          so a weekly change made on a Monday starts the following Monday. A
+          period that already runs is never rewritten.
         </ThemedText>
 
         {isDeactivated ? (
@@ -145,7 +158,7 @@ function EditForm({ configuration }: { configuration: TargetConfiguration }) {
           value={dailyTarget}
           onChangeText={setDailyTarget}
           error={errors.daily_target}
-          hint="Completed orders expected per working day."
+          hint="Completed orders expected on every calendar day."
           keyboardType="number-pad"
           editable={!isDeactivated}
         />
@@ -154,7 +167,7 @@ function EditForm({ configuration }: { configuration: TargetConfiguration }) {
           value={weeklyTarget}
           onChangeText={setWeeklyTarget}
           error={errors.weekly_target}
-          hint="Base Monday–Sunday target, adjusted for holidays."
+          hint="Full Monday–Sunday target. Holidays never reduce it."
           keyboardType="number-pad"
           editable={!isDeactivated}
         />

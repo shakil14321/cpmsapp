@@ -47,6 +47,11 @@ export type TargetStatus = 'ACTIVE' | 'PAUSED' | 'INACTIVE';
  *
  * The backend decides the effective dates (`daily_periods_from`,
  * `weekly_periods_from`); the client never sends them.
+ *
+ * `daily_started`/`weekly_started` say whether the first boundary of that type
+ * has arrived, `active_*_target` is the value the running period uses today and
+ * `pending_*_target` is the value of a change that has not started yet. An
+ * initial start date is never a pending update.
  */
 export interface TargetConfiguration {
   id: string;
@@ -57,6 +62,12 @@ export interface TargetConfiguration {
   weekly_target: number;
   daily_periods_from: string;
   weekly_periods_from: string;
+  daily_started: boolean;
+  weekly_started: boolean;
+  active_daily_target: number | null;
+  active_weekly_target: number | null;
+  pending_daily_target: number | null;
+  pending_weekly_target: number | null;
   next_daily_effective: string | null;
   next_weekly_effective: string | null;
   notes: string;

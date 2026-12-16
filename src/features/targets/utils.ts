@@ -1,6 +1,94 @@
 /** Date helpers for the target form. Periods are calendar-based on the server. */
 
 import type { PeriodType } from '@/lib/api/types';
+import { formatDate, formatNumber } from '@/lib/utils/format';
+
+import type { TargetConfiguration } from './types';
+
+/**
+ * True when an active configuration has an unstarted initial boundary
+ * (`!daily_started` or `!weekly_started`) OR a pending future revision.
+ *
+ * Uses only backend-computed flags/dates so newly created configurations are
+ * never excluded while awaiting their first daily/weekly period boundary.
+ */
+export function isUpcomingOrPendingConfiguration(
+  configuration: TargetConfiguration,
+): boolean {
+  if (configuration.status !== 'ACTIVE') return false;
+  return (
+    !configuration.daily_started ||
+    !configuration.weekly_started ||
+    configuration.next_daily_effective !== null ||
+    configuration.next_weekly_effective !== null
+  );
+}
+
+export interface ConfigurationScheduleSummary {
+  currentLine: string;
+  initialStartLine: string | null;
+  pendingUpdateLine: string | null;
+}
+
+/**
+ * Format backend-computed current targets, initial start dates, and pending
+ * revisions without mislabelling initial starts as pending updates.
+ */
+export function describeConfigurationSchedule(
+  configuration: TargetConfiguration,
+): ConfigurationScheduleSummary {
+  const currentParts: string[] = [];
+  if (configuration.daily_started && configuration.active_daily_target !== null) {
+    currentParts.push(`Daily ${formatNumber(configuration.active_daily_target)}`);
+  }
+  if (
+    configuration.weekly_started &&
+    configuration.active_weekly_target !== null
+  ) {
+    currentParts.push(`Weekly ${formatNumber(configuration.active_weekly_target)}`);
+  }
+
+  const initialParts: string[] = [];
+  if (!configuration.daily_started) {
+    initialParts.push(
+      `Daily ${formatNumber(configuration.daily_target)} starts ${formatDate(configuration.daily_periods_from)}`,
+    );
+  }
+  if (!configuration.weekly_started) {
+    initialParts.push(
+      `Weekly ${formatNumber(configuration.weekly_target)} starts ${formatDate(configuration.weekly_periods_from)}`,
+    );
+  }
+
+  const pendingParts: string[] = [];
+  if (configuration.next_daily_effective) {
+    const nextVal =
+      configuration.pending_daily_target ?? configuration.daily_target;
+    pendingParts.push(
+      `Daily → ${formatNumber(nextVal)} on ${formatDate(configuration.next_daily_effective)}`,
+    );
+  }
+  if (configuration.next_weekly_effective) {
+    const nextVal =
+      configuration.pending_weekly_target ?? configuration.weekly_target;
+    pendingParts.push(
+      `Weekly → ${formatNumber(nextVal)} on ${formatDate(configuration.next_weekly_effective)}`,
+    );
+  }
+
+  return {
+    currentLine:
+      currentParts.length > 0
+        ? `Current: ${currentParts.join(' · ')}`
+        : 'Current: Not started yet',
+    initialStartLine:
+      initialParts.length > 0 ? `Starts: ${initialParts.join(' · ')}` : null,
+    pendingUpdateLine:
+      pendingParts.length > 0
+        ? `Pending update: ${pendingParts.join(' · ')}`
+        : null,
+  };
+}
 
 /** `Date` → `YYYY-MM-DD` in local time (never UTC-shifted by `toISOString`). */
 export function toIsoDate(date: Date): string {

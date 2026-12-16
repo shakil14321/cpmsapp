@@ -23,6 +23,10 @@ import type {
   EmployeeTarget,
   TargetConfiguration,
 } from '@/features/targets/types';
+import {
+  describeConfigurationSchedule,
+  isUpcomingOrPendingConfiguration,
+} from '@/features/targets/utils';
 import { useTheme } from '@/hooks/use-theme';
 import { errorMessage } from '@/lib/api/errors';
 import {
@@ -168,20 +172,14 @@ function ScheduledCard({
 }) {
   return (
     <Card variant="alt" style={styles.scheduled}>
-      <ThemedText type="smallBold">Scheduled changes</ThemedText>
+      <ThemedText type="smallBold">Scheduled targets</ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
-        These targets repeat automatically. A new daily or weekly value starts
-        on the date shown.{onOpen ? ' Tap a target to edit it.' : ''}
+        These targets repeat automatically. A start date is not a change: a new
+        configuration starts the next day (daily) and the next Monday (weekly).
+        {onOpen ? ' Tap a target to edit it.' : ''}
       </ThemedText>
       {configurations.map((configuration) => {
-        const starts = [
-          configuration.next_daily_effective
-            ? `Daily ${formatDate(configuration.next_daily_effective)}`
-            : null,
-          configuration.next_weekly_effective
-            ? `Weekly ${formatDate(configuration.next_weekly_effective)}`
-            : null,
-        ].filter(Boolean);
+        const schedule = describeConfigurationSchedule(configuration);
         return (
           <Pressable
             key={configuration.id}
@@ -207,14 +205,19 @@ function ScheduledCard({
                 themeColor="textSecondary"
                 numberOfLines={1}
               >
-                {humanize(configuration.department)} · Daily{' '}
-                {formatNumber(configuration.daily_target)} · Weekly{' '}
-                {formatNumber(configuration.weekly_target)}
+                {humanize(configuration.department)} · {schedule.currentLine}
               </ThemedText>
             </View>
-            <ThemedText type="small" themeColor="textSecondary">
-              Next: {starts.join(' · ')}
-            </ThemedText>
+            {schedule.initialStartLine ? (
+              <ThemedText type="small" themeColor="textSecondary">
+                {schedule.initialStartLine}
+              </ThemedText>
+            ) : null}
+            {schedule.pendingUpdateLine ? (
+              <ThemedText type="small" themeColor="textSecondary">
+                {schedule.pendingUpdateLine}
+              </ThemedText>
+            ) : null}
           </Pressable>
         );
       })}
@@ -248,12 +251,11 @@ function TargetsList() {
     page_size: 50,
   });
 
-  // A configuration created today has no period yet, so it is shown here with
-  // its start dates. Configurations that already run are in the list itself.
+  // A configuration with an unstarted daily/weekly boundary, or with a pending
+  // revision, is listed here. The filter uses backend-computed flags, so a
+  // newly created configuration (no pending revision yet) is never excluded.
   const scheduled = (configurations.data?.results ?? []).filter(
-    (configuration) =>
-      configuration.next_daily_effective !== null ||
-      configuration.next_weekly_effective !== null,
+    isUpcomingOrPendingConfiguration,
   );
 
   const targets = query.data?.results ?? [];
@@ -395,7 +397,7 @@ function TargetsList() {
                     : scheduled.length > 0
                       ? 'The scheduled targets above have no period yet. Each period appears here on its start date.'
                       : canManage
-                        ? 'Tap New to set a daily and weekly target. Its first period starts today.'
+                        ? 'Tap New to set a daily and weekly target. The daily target starts the next day and the weekly target the next Monday.'
                         : 'Targets are generated from recurring configurations and appear here once a period exists for an employee.'
                 }
               />

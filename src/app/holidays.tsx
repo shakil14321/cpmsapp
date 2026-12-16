@@ -98,8 +98,8 @@ function HolidayCalendar() {
         themeColor="textSecondary"
         style={[styles.note, { color: theme.colors.textTertiary }]}
       >
-        A holiday reduces the eligible working days of the week it falls in. A
-        holiday declared mid-week only affects days that have not elapsed yet.
+        A holiday is recorded on the shared calendar and is never deleted. It
+        does not reduce a recurring daily or weekly target.
       </ThemedText>
     </ScrollView>
   );

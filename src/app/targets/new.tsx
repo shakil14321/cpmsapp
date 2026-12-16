@@ -209,7 +209,7 @@ function NewTargetForm() {
         onSuccess: () => {
           Alert.alert(
             'Target configured',
-            'The daily target starts today and the weekly target covers the rest of this week, adjusted for the days left.',
+            'The daily target starts the next day and the weekly target starts the next Monday, as a full Monday–Sunday week. Nothing starts on the creation day.',
             [
               {
                 text: 'OK',
@@ -236,9 +236,10 @@ function NewTargetForm() {
       <Card style={styles.card}>
         <ThemedText type="smallBold">How targets are created</ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
-          A target configuration repeats automatically. It starts today: the
-          daily target applies from today and the weekly target covers the rest
-          of this week. It never applies to a day that has already passed.
+          A target configuration repeats automatically. The daily target starts
+          the next day and the weekly target starts the next Monday, as a full
+          Monday–Sunday week. Nothing applies to the creation day or to a day
+          that has already passed.
         </ThemedText>
       </Card>
 
@@ -345,7 +346,7 @@ function NewTargetForm() {
           value={dailyTarget}
           onChangeText={setDailyTarget}
           error={errors.daily_target}
-          hint="Completed orders expected per working day."
+          hint="Completed orders expected on every calendar day."
           keyboardType="number-pad"
         />
         <TextField
@@ -353,7 +354,7 @@ function NewTargetForm() {
           value={weeklyTarget}
           onChangeText={setWeeklyTarget}
           error={errors.weekly_target}
-          hint="Base Monday–Sunday target, adjusted for holidays."
+          hint="Full Monday–Sunday target. Holidays never reduce it."
           keyboardType="number-pad"
         />
         <TextArea
