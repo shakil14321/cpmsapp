@@ -34,7 +34,7 @@ export function KpiSection({
     <View style={styles.sections} testID="dashboard-kpi-section">
       {groups.map((group) => (
         <View key={group.key} style={styles.group} testID={`kpi-group-${group.key}`}>
-          <SectionHeader title={group.title} subtitle={group.subtitle} />
+          <SectionHeader title={group.title} subtitle={undefined} />
           <View style={styles.grid}>
             {group.items.map((item) => (
               <View key={item.key} style={styles.gridItem}>
@@ -42,11 +42,6 @@ export function KpiSection({
               </View>
             ))}
           </View>
-          {group.footnote ? (
-            <ThemedText type="small" themeColor="textTertiary" style={styles.footnote}>
-              {group.footnote}
-            </ThemedText>
-          ) : null}
         </View>
       ))}
     </View>

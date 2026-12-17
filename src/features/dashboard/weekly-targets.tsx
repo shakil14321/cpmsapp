@@ -48,18 +48,7 @@ export function WeeklyTargets({ employeeId, window, rangeName }: WeeklyTargetsPr
   }
 
   if (report.isError || !report.data || report.data.length === 0) {
-    return (
-      <Card style={styles.card}>
-        <ThemedText type="smallBold">Targets</ThemedText>
-        <ThemedText type="small" themeColor="textSecondary">
-          {employeeId
-            ? 'No targets for this employee in the selected range.'
-            : windowed
-              ? 'No targets configured for the selected range.'
-              : 'No targets configured yet.'}
-        </ThemedText>
-      </Card>
-    );
+    return null;
   }
 
   const rows = report.data;
@@ -83,6 +72,12 @@ export function WeeklyTargets({ employeeId, window, rangeName }: WeeklyTargetsPr
       default:
         break;
     }
+  }
+
+  // Only render if at least one period has targets
+  const hasContent = dailyRows.length > 0 || weeklyRows.length > 0 || monthlyRows.length > 0;
+  if (!hasContent) {
+    return null;
   }
 
   return (

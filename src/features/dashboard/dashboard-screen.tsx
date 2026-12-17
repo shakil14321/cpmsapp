@@ -34,10 +34,10 @@ import { QuickActions } from './quick-actions';
 
 /**
  * Position of the date filter among the scroll view's rendered children, which
- * is what `stickyHeaderIndices` counts: greeting, subtitle, then the date
- * filter. Both preceding children are always rendered, so the index is stable.
+ * is what `stickyHeaderIndices` counts: greeting, then the date filter. The
+ * preceding greeting is always rendered, so the index is stable.
  */
-const DATE_FILTER_CHILD_INDEX = 2;
+const DATE_FILTER_CHILD_INDEX = 1;
 
 export function DashboardScreen() {
   const theme = useTheme();
@@ -113,9 +113,6 @@ export function DashboardScreen() {
     >
       <ThemedText style={styles.greeting}>
         Welcome back, {user?.full_name?.split(' ')[0] ?? 'there'}
-      </ThemedText>
-      <ThemedText type="small" themeColor="textSecondary">
-        Live production overview computed from the current database state.
       </ThemedText>
 
       {/* Date filter: scopes the KPI figures to orders created in the window.

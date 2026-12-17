@@ -111,13 +111,11 @@ export function EmployeeFilterBar({
       <OptionSheet
         visible={open}
         title="Employee"
-        description="Figures count the orders assigned to this employee in the selected date range."
         searchable
         emptyLabel="No production employees in your scope."
         options={rows.map((row) => ({
           value: row.employee.id,
           label: row.employee.full_name,
-          description: `${row.employee.employee_code} · ${row.assigned_orders} assigned in range`,
         }))}
         onSelect={(employeeId) => {
           onSelect(employeeId);
@@ -176,7 +174,7 @@ export function EmployeePerformanceCard({
       style={styles.card}
       onPress={onPress}
       testID="employee-performance-card"
-      accessibilityLabel={`${employee.full_name}. ${row.assigned_orders} assigned, ${row.completed_orders} completed, ${row.pending_orders} pending in the selected range`}
+      accessibilityLabel={`${employee.full_name}`}
     >
       <View style={styles.header}>
         <View style={[styles.avatar, { backgroundColor: theme.colors.surfaceAlt }]}>

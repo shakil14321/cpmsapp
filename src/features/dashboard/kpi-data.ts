@@ -128,13 +128,12 @@ export function buildKpiGroups({
     {
       key: 'primary',
       title: 'Primary KPIs',
-      subtitle: 'Orders created in the selected date range.',
+      subtitle: '',
       items: [
         {
           key: 'total-orders',
           label: 'Total orders',
           value: figure('ready', totalOrders),
-          caption: 'Orders created in this range',
           tone: 'navy',
           state: 'ready',
         },
@@ -142,10 +141,6 @@ export function buildKpiGroups({
           key: 'pending-orders',
           label: 'Pending orders',
           value: figure('ready', pendingOrders),
-          caption:
-            pendingShare === undefined
-              ? 'No orders in this range'
-              : `${percentValue(pendingShare)}% of orders in range`,
           progress: pendingShare,
           tone: 'amber',
           state: 'ready',
@@ -154,10 +149,6 @@ export function buildKpiGroups({
           key: 'completed-orders',
           label: 'Completed orders',
           value: figure('ready', completedOrders),
-          caption:
-            completedShare === undefined
-              ? 'No orders in this range'
-              : `${percentValue(completedShare)}% of orders in range`,
           progress: completedShare,
           tone: 'green',
           state: 'ready',
@@ -166,7 +157,6 @@ export function buildKpiGroups({
           key: 'production-staff',
           label: 'Production staff',
           value: figure('ready', count(dashboard.active_employees)),
-          caption: 'Active production members',
           tone: 'pink',
           state: 'ready',
         },
@@ -175,16 +165,13 @@ export function buildKpiGroups({
     {
       key: 'production',
       title: 'Production overview',
-      subtitle: 'Cutting and sweeping are separate workflows and are never combined.',
-      footnote: sweepingAvailable
-        ? undefined
-        : 'Sweeping is a separate workflow and is not exposed by the production report, so no sweeping figures are shown.',
+      subtitle: '',
+      footnote: undefined,
       items: [
         {
           key: 'cutting-pending',
           label: 'Cutting pending',
           value: figure(cuttingState, cuttingPending),
-          caption: cuttingState === 'ready' ? 'Awaiting cutting' : productionFallback,
           tone: 'navy',
           state: cuttingState,
         },
@@ -192,12 +179,6 @@ export function buildKpiGroups({
           key: 'cutting-completed',
           label: 'Cutting completed',
           value: figure(cuttingState, cuttingCompleted),
-          caption:
-            cuttingState === 'ready'
-              ? cuttingShare === undefined
-                ? 'No cutting tasks recorded'
-                : `${percentValue(cuttingShare)}% of cutting tasks`
-              : productionFallback,
           progress: cuttingState === 'ready' ? cuttingShare : undefined,
           tone: 'lime',
           state: cuttingState,
@@ -206,12 +187,6 @@ export function buildKpiGroups({
           key: 'sweeping-pending',
           label: 'Sweeping pending',
           value: figure(sweepingState, sweepingPending),
-          caption:
-            sweepingState === 'ready'
-              ? 'Awaiting sweeping'
-              : sweepingState === 'unavailable'
-                ? 'Not exposed by the reports API'
-                : productionFallback,
           tone: 'pink',
           state: sweepingState,
         },
@@ -219,14 +194,6 @@ export function buildKpiGroups({
           key: 'sweeping-completed',
           label: 'Sweeping completed',
           value: figure(sweepingState, sweepingCompleted),
-          caption:
-            sweepingState === 'ready'
-              ? sweepingShare === undefined
-                ? 'No sweeping tasks recorded'
-                : `${percentValue(sweepingShare)}% of sweeping tasks`
-              : sweepingState === 'unavailable'
-                ? 'Not exposed by the reports API'
-                : productionFallback,
           progress: sweepingState === 'ready' ? sweepingShare : undefined,
           tone: 'pink',
           state: sweepingState,
@@ -236,13 +203,12 @@ export function buildKpiGroups({
     {
       key: 'performance',
       title: 'Performance',
-      subtitle: 'Today’s completions and the completion rate in range.',
+      subtitle: '',
       items: [
         {
           key: 'completed-today',
           label: 'Completed today',
           value: figure('ready', count(dashboard.orders_completed_today)),
-          caption: 'Finished across all departments today',
           tone: 'green',
           state: 'ready',
         },
@@ -253,10 +219,6 @@ export function buildKpiGroups({
             completionRate === undefined
               ? KPI_PLACEHOLDER
               : `${Math.round(completionRate)}%`,
-          caption:
-            completionRate === undefined
-              ? productionFallback
-              : 'Share of orders in range fully completed',
           progress:
             completionRate === undefined ? undefined : share(completionRate, 100),
           tone: 'lime',

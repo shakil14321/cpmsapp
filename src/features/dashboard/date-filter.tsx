@@ -73,11 +73,9 @@ export function DateFilter({ value, onChange, isUpdating = false }: DateFilterPr
       <OptionSheet
         visible={open}
         title="Date range"
-        description="Figures count orders created in the selected window."
         options={DATE_RANGES.map((range) => ({
           value: range.value,
           label: range.label,
-          description: rangeLabel(range.value, today),
         }))}
         onSelect={(next) => {
           onChange(next as DateRange);
