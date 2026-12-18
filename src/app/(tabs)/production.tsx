@@ -8,6 +8,7 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
+import Svg, { Circle } from 'react-native-svg';
 
 import { LoadingView, StateView } from '@/components/feedback/screen-states';
 import { RequirePermission } from '@/components/guards/require-permission';
@@ -40,26 +41,127 @@ const PAGE_SIZE = 10;
 /** One permission-scoped fetch; the "mine" slice is derived from assignments. */
 const FETCH_SIZE = 100;
 
-function KpiCard({
+type PeriodKey = 'today' | '7' | '15' | '30';
+
+const PERIODS: Array<{ value: PeriodKey; labelKey: string; days: number }> = [
+  { value: 'today', labelKey: 'production:period.today', days: 0 },
+  { value: '7', labelKey: 'production:period.last7', days: 6 },
+  { value: '15', labelKey: 'production:period.last15', days: 14 },
+  { value: '30', labelKey: 'production:period.last30', days: 29 },
+];
+
+/** Start of the selected period window (local midnight). */
+function periodStart(period: PeriodKey): number {
+  const days = PERIODS.find((entry) => entry.value === period)?.days ?? 0;
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  start.setDate(start.getDate() - days);
+  return start.getTime();
+}
+
+const PIE_SIZE = 88;
+const PIE_STROKE = 12;
+const PIE_RADIUS = (PIE_SIZE - PIE_STROKE) / 2;
+const PIE_CIRCUMFERENCE = 2 * Math.PI * PIE_RADIUS;
+
+/** Two-part donut pie: done (primary) and remaining (muted track). */
+function PieChart({
   label,
-  value,
-  hint,
+  done,
+  total,
+  doneColor,
+  trackColor,
 }: {
   label: string;
-  value: string;
-  hint?: string;
+  done: number;
+  total: number;
+  doneColor: string;
+  trackColor: string;
 }) {
+  const center = PIE_SIZE / 2;
+  const fraction = total > 0 ? Math.min(1, Math.max(0, done / total)) : 0;
+  const doneLength = PIE_CIRCUMFERENCE * fraction;
+
+  return (
+    <View
+      style={styles.pieWrap}
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel={label}
+    >
+      <Svg width={PIE_SIZE} height={PIE_SIZE}>
+        <Circle
+          cx={center}
+          cy={center}
+          r={PIE_RADIUS}
+          stroke={trackColor}
+          strokeWidth={PIE_STROKE}
+          fill="none"
+        />
+        {doneLength > 0 ? (
+          <Circle
+            cx={center}
+            cy={center}
+            r={PIE_RADIUS}
+            stroke={doneColor}
+            strokeWidth={PIE_STROKE}
+            fill="none"
+            strokeDasharray={`${doneLength} ${PIE_CIRCUMFERENCE}`}
+            transform={`rotate(-90 ${center} ${center})`}
+          />
+        ) : null}
+      </Svg>
+      <View style={styles.pieCenter} pointerEvents="none">
+        <ThemedText type="smallBold" style={styles.pieValue}>
+          {done}/{total}
+        </ThemedText>
+      </View>
+    </View>
+  );
+}
+
+function PieKpiCard({
+  label,
+  done,
+  total,
+  doneLabel,
+  pendingLabel,
+}: {
+  label: string;
+  done: number;
+  total: number;
+  doneLabel: string;
+  pendingLabel: string;
+}) {
+  const theme = useTheme();
+  const pending = Math.max(0, total - done);
+
   return (
     <Card style={styles.kpi}>
       <ThemedText type="small" themeColor="textSecondary" style={styles.kpiLabel}>
         {label.toUpperCase()}
       </ThemedText>
-      <ThemedText style={styles.kpiValue}>{value}</ThemedText>
-      {hint ? (
-        <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
-          {hint}
-        </ThemedText>
-      ) : null}
+      <PieChart
+        label={`${label}. ${doneLabel}: ${done}. ${pendingLabel}: ${pending}.`}
+        done={done}
+        total={total}
+        doneColor={theme.colors.tone.success.fg}
+        trackColor={theme.colors.tone.pending.border}
+      />
+      <View style={styles.legend}>
+        <View style={styles.legendRow}>
+          <View style={[styles.legendDot, { backgroundColor: theme.colors.tone.success.fg }]} />
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+            {doneLabel}: {formatNumber(done)}
+          </ThemedText>
+        </View>
+        <View style={styles.legendRow}>
+          <View style={[styles.legendDot, { backgroundColor: theme.colors.tone.pending.fg }]} />
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+            {pendingLabel}: {formatNumber(pending)}
+          </ThemedText>
+        </View>
+      </View>
     </Card>
   );
 }
@@ -103,10 +205,15 @@ function ScopeChip({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: active }}
-      accessibilityLabel={`Show ${label.toLowerCase()} work`}
+      accessibilityLabel={label}
       style={[styles.scopeChip, active && styles.scopeChipActive]}
     >
-      <ThemedText type="small" themeColor={active ? 'text' : 'textSecondary'}>
+      <ThemedText
+        type="small"
+        themeColor={active ? 'text' : 'textSecondary'}
+        numberOfLines={1}
+        style={styles.chipText}
+      >
         {label}
       </ThemedText>
     </Pressable>
@@ -207,6 +314,7 @@ function MyWorkQueue({
   const { t } = useTranslation();
   const { can } = useSession();
   const [scope, setScope] = useState<WorkScope>('active');
+  const [period, setPeriod] = useState<PeriodKey>('7');
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [bulkMode, setBulkMode] = useState<'status' | 'assign' | null>(null);
@@ -215,13 +323,15 @@ function MyWorkQueue({
     () => orders.filter((order) => myDepartments(order, userId).length > 0),
     [orders, userId],
   );
-  const filtered = useMemo(
-    () =>
-      scope === 'active'
-        ? mine.filter((order) => order.overall_status !== 'COMPLETED')
-        : mine,
-    [mine, scope],
-  );
+  // Cards and KPIs share the same period and scope filters.
+  const filtered = useMemo(() => {
+    const start = periodStart(period);
+    return mine.filter(
+      (order) =>
+        new Date(order.created_at).getTime() >= start &&
+        (scope === 'all' || order.overall_status !== 'COMPLETED'),
+    );
+  }, [mine, period, scope]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
@@ -260,15 +370,17 @@ function MyWorkQueue({
     setSelected(new Set(filtered.map((order) => order.id)));
   };
 
-  const pending = filtered.filter((order) =>
-    myDepartments(order, userId).some(
-      (department) => departmentStatus(order, department) === 'PENDING',
-    ),
+  // Chart totals use the same period-filtered orders as the card list.
+  const periodOrders = filtered;
+  const periodCompleted = periodOrders.filter(
+    (order) => order.overall_status === 'COMPLETED',
   ).length;
-
-  const departmentLabels = Array.from(
-    new Set(mine.flatMap((order) => myDepartments(order, userId))),
-  ).map((department) => enumLabel('department', department));
+  const periodDepartments = periodOrders.flatMap((order) =>
+    myDepartments(order, userId).map((department) => departmentStatus(order, department)),
+  );
+  const periodDepartmentDone = periodDepartments.filter(
+    (status) => status === 'COMPLETED',
+  ).length;
 
   return (
     <>
@@ -292,25 +404,26 @@ function MyWorkQueue({
         <View style={styles.header}>
           <View style={styles.grid}>
             <View style={styles.gridItem}>
-              <KpiCard label={t('production:kpi.assigned')} value={formatNumber(mine.length)} />
-            </View>
-            <View style={styles.gridItem}>
-              <KpiCard
-                label={t('production:kpi.awaiting')}
-                value={formatNumber(pending)}
-                hint={t('production:kpi.awaitingHint')}
+              <PieKpiCard
+                label={t('production:kpi.assigned')}
+                done={periodCompleted}
+                total={periodOrders.length}
+                doneLabel={t('production:kpi.completed')}
+                pendingLabel={t('production:kpi.pending')}
               />
             </View>
-            <View style={styles.gridItemWide}>
-              <KpiCard
-                label={t('production:kpi.departments')}
-                value={departmentLabels.join(' · ') || '—'}
-                hint={t('production:kpi.departmentsHint')}
+            <View style={styles.gridItem}>
+              <PieKpiCard
+                label={t('production:kpi.awaiting')}
+                done={periodDepartmentDone}
+                total={periodDepartments.length}
+                doneLabel={t('production:kpi.completed')}
+                pendingLabel={t('production:kpi.pending')}
               />
             </View>
           </View>
 
-          <View style={styles.scopeRow}>
+          <View style={styles.periodRow}>
             <ScopeChip
               label={t('production:scope.active')}
               active={scope === 'active'}
@@ -327,6 +440,17 @@ function MyWorkQueue({
                 setPage(1);
               }}
             />
+            {PERIODS.map((entry) => (
+              <ScopeChip
+                key={entry.value}
+                label={t(entry.labelKey)}
+                active={period === entry.value}
+                onPress={() => {
+                  setPeriod(entry.value);
+                  setPage(1);
+                }}
+              />
+            ))}
           </View>
 
           {selectable ? (
@@ -384,14 +508,8 @@ function MyWorkQueue({
       ListEmptyComponent={
         <View style={styles.empty}>
           <StateView
-            title={
-              scope === 'active' ? t('production:emptyActiveTitle') : t('production:emptyAllTitle')
-            }
-            description={
-              scope === 'active'
-                ? t('production:emptyActiveDescription')
-                : t('production:emptyAllDescription')
-            }
+            title={t('production:emptyPeriodTitle')}
+            description={t('production:emptyPeriodDescription')}
           />
         </View>
       }
@@ -464,6 +582,15 @@ function MyWork() {
   );
   const query = useOrders(params);
 
+  const departmentLabels = useMemo(() => {
+    if (!user) return [];
+    return Array.from(
+      new Set(
+        (query.data?.results ?? []).flatMap((order) => myDepartments(order, user.id)),
+      ),
+    ).map((department) => enumLabel('department', department));
+  }, [query.data, user]);
+
   const onRefresh = async () => {
     setRefreshing(true);
     try {
@@ -479,17 +606,29 @@ function MyWork() {
         title={t('production:title')}
         subtitle={t('production:subtitle')}
         right={
-          <Pressable
-            onPress={() => void query.refetch()}
-            disabled={query.isFetching}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel={t('production:refreshA11y')}
-          >
-            <ThemedText type="small" themeColor="text" style={styles.refresh}>
-              {query.isFetching ? t('common:actions.refreshing') : t('common:actions.refresh')}
-            </ThemedText>
-          </Pressable>
+          <View style={styles.headerRight}>
+            {departmentLabels.length > 0 ? (
+              <ThemedText
+                type="small"
+                themeColor="textSecondary"
+                numberOfLines={1}
+                style={styles.headerDepartments}
+              >
+                {t('production:kpi.departments')}: {departmentLabels.join(' · ')}
+              </ThemedText>
+            ) : null}
+            <Pressable
+              onPress={() => void query.refetch()}
+              disabled={query.isFetching}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={t('production:refreshA11y')}
+            >
+              <ThemedText type="small" themeColor="text" style={styles.refresh}>
+                {query.isFetching ? t('common:actions.refreshing') : t('common:actions.refresh')}
+              </ThemedText>
+            </Pressable>
+          </View>
         }
       />
 
@@ -568,32 +707,69 @@ const styles = StyleSheet.create({
   gridItem: {
     width: '48.5%',
   },
-  gridItemWide: {
-    width: '100%',
+  headerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+    flexShrink: 1,
+  },
+  headerDepartments: {
+    flexShrink: 1,
+  },
+  periodRow: {
+    flexDirection: 'row',
+    flexWrap: 'nowrap',
+    alignItems: 'center',
+    gap: 4,
   },
   kpi: {
     padding: Spacing.three,
-    gap: Spacing.one,
-    minHeight: 96,
+    gap: Spacing.two,
+    alignItems: 'center',
   },
   kpiLabel: {
     fontSize: 11,
     letterSpacing: 0.5,
+    textAlign: 'center',
   },
-  kpiValue: {
-    fontSize: 22,
-    lineHeight: 28,
+  pieWrap: {
+    width: PIE_SIZE,
+    height: PIE_SIZE,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pieCenter: {
+    position: 'absolute',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pieValue: {
+    fontSize: 13,
     fontWeight: '700',
   },
-  scopeRow: {
+  legend: {
+    width: '100%',
+    gap: Spacing.half,
+  },
+  legendRow: {
     flexDirection: 'row',
-    gap: Spacing.two,
+    alignItems: 'center',
+    gap: Spacing.one,
+  },
+  legendDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
   },
   scopeChip: {
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.one,
+    flexShrink: 1,
+    paddingHorizontal: 5,
+    paddingVertical: 5,
     borderRadius: Spacing.four,
     backgroundColor: 'rgba(128,128,128,0.16)',
+  },
+  chipText: {
+    fontSize: 10,
   },
   scopeChipActive: {
     backgroundColor: 'rgba(60,135,247,0.22)',

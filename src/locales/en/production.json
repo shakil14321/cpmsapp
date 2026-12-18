@@ -12,7 +12,15 @@
     "awaiting": "Awaiting action",
     "awaitingHint": "Orders with a department still pending",
     "departments": "Departments",
-    "departmentsHint": "Derived from your current order assignments"
+    "departmentsHint": "Derived from your current order assignments",
+    "completed": "Completed",
+    "pending": "Pending"
+  },
+  "period": {
+    "today": "Today",
+    "last7": "Last 7 days",
+    "last15": "Last 15 days",
+    "last30": "Last 30 days"
   },
   "scope": {
     "active": "Active",
@@ -28,10 +36,8 @@
   "selectAllCount": "Select all {{count}}",
   "bulkUpdateStatus": "Bulk update status",
   "bulkAssign": "Bulk assign",
-  "emptyActiveTitle": "Nothing waiting for you",
-  "emptyActiveDescription": "All of your assigned department work is completed.",
-  "emptyAllTitle": "No assignments",
-  "emptyAllDescription": "You have not been assigned to any order yet.",
+  "emptyPeriodTitle": "No work in this period",
+  "emptyPeriodDescription": "No assigned orders were created in the selected period.",
   "truncatedNote": "This view shows the {{shown}} most recently updated orders among the {{total}} you may access. Use the orders tab for the complete, filterable history.",
   "description": "Orders assigned to you. Completing a department here credits your target exactly as the backend dictates.",
   "loadingIdentity": "Loading your assignments…",
