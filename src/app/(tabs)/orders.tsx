@@ -1,8 +1,10 @@
 import { router, type Href } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   FlatList,
+  Keyboard,
+  Modal,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -22,7 +24,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 
-import { ChoiceRow } from '@/components/ui/choice-row';
+import { Dropdown } from '@/components/ui/dropdown';
 import { TextField } from '@/components/ui/text-field';
 import { Spacing } from '@/constants/theme';
 import { useSession } from '@/features/auth/session';
@@ -181,6 +183,28 @@ function OrderRow({
 function OrdersList() {
   const { t } = useTranslation();
   const { can } = useSession();
+  const theme = useTheme();
+
+  const drawerSheetStyle = {
+    ...styles.drawerSheet,
+    backgroundColor: theme.colors.surface,
+  };
+  const drawerCloseStyle = {
+    ...styles.drawerClose,
+    color: theme.colors.text,
+  };
+  const drawerApplyStyle = {
+    ...styles.drawerApply,
+    backgroundColor: theme.colors.primary,
+  };
+  const drawerApplyTextStyle = {
+    ...styles.drawerApplyText,
+    color: theme.colors.onPrimary ?? '#ffffff',
+  };
+  const drawerClearTextStyle = {
+    ...styles.drawerClearText,
+    color: theme.colors.textSecondary,
+  };
   const [search, setSearch] = useState('');
   const [overallStatus, setOverallStatus] = useState<OverallStatus | undefined>();
   const [cuttingStatus, setCuttingStatus] = useState<ProductionStatus | undefined>();
@@ -189,6 +213,33 @@ function OrdersList() {
   const [page, setPage] = useState(1);
   const [refreshing, setRefreshing] = useState(false);
   const [bulkMode, setBulkMode] = useState<'status' | 'assign' | null>(null);
+  const [filterDrawerVisible, setFilterDrawerVisible] = useState(false);
+
+  // Draft filter state — committed to the live filters only when Apply is pressed.
+  const [draftSearch, setDraftSearch] = useState(search);
+  const [draftOverallStatus, setDraftOverallStatus] = useState<OverallStatus | undefined>(
+    overallStatus,
+  );
+  const [draftCuttingStatus, setDraftCuttingStatus] = useState<ProductionStatus | undefined>(
+    cuttingStatus,
+  );
+  const [draftOperatorStatus, setDraftOperatorStatus] = useState<ProductionStatus | undefined>(
+    operatorStatus,
+  );
+  const [draftOrdering, setDraftOrdering] = useState(ordering);
+
+  // Keep draft filters in sync with live filters whenever the drawer opens.
+  useEffect(() => {
+    if (!filterDrawerVisible) return;
+    const timer = setTimeout(() => {
+      setDraftSearch(search);
+      setDraftOverallStatus(overallStatus);
+      setDraftCuttingStatus(cuttingStatus);
+      setDraftOperatorStatus(operatorStatus);
+      setDraftOrdering(ordering);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [filterDrawerVisible, search, overallStatus, cuttingStatus, operatorStatus, ordering]);
   const debouncedSearch = useDebouncedValue(search.trim(), 350);
 
   const params = useMemo<OrderListParams>(
@@ -304,6 +355,17 @@ function OrdersList() {
         right={
           <>
             <Pressable
+              onPress={() => setFilterDrawerVisible(true)}
+              hitSlop={12}
+              accessibilityRole="button"
+              accessibilityLabel={t('common:labels.filter')}
+              style={[styles.filterButton, { backgroundColor: theme.colors.surfaceAlt }]}
+            >
+              <ThemedText type="small" themeColor="text" style={styles.filterLabel}>
+                {t('common:labels.filter')}
+              </ThemedText>
+            </Pressable>
+            <Pressable
               onPress={() => void query.refetch()}
               disabled={query.isFetching}
               hitSlop={8}
@@ -329,62 +391,6 @@ function OrdersList() {
           </>
         }
       />
-
-      <View style={styles.toolbar}>
-        <TextField
-          label={t('orders:searchLabel')}
-          value={search}
-          onChangeText={(value) => {
-            setSearch(value);
-            setPage(1);
-          }}
-          placeholder={t('orders:searchPlaceholder')}
-          autoCapitalize="none"
-          autoCorrect={false}
-          returnKeyType="search"
-        />
-        <ChoiceRow
-          label={t('common:labels.overall')}
-          options={OVERALL_FILTERS.map((option) => ({ value: option.value, label: t(option.labelKey) }))}
-          value={overallStatus}
-          onChange={(value) => {
-            setOverallStatus(value);
-            setPage(1);
-          }}
-        />
-        <ChoiceRow
-          label={t('common:labels.cutting')}
-          options={CUTTING_FILTERS.map((option) => ({ value: option.value, label: t(option.labelKey) }))}
-          value={cuttingStatus}
-          onChange={(value) => {
-            setCuttingStatus(value);
-            setPage(1);
-          }}
-        />
-        <ChoiceRow
-          label={t('common:labels.operator')}
-          options={OPERATOR_FILTERS.map((option) => ({ value: option.value, label: t(option.labelKey) }))}
-          value={operatorStatus}
-          onChange={(value) => {
-            setOperatorStatus(value);
-            setPage(1);
-          }}
-        />
-        <ChoiceRow
-          label={t('common:labels.sort')}
-          options={SORTS.map((option) => ({ value: option.value, label: t(option.labelKey) }))}
-          value={ordering}
-          onChange={(value) => {
-            setOrdering(value);
-            setPage(1);
-          }}
-        />
-        {hasFilters ? (
-          <Pressable onPress={resetFilters} accessibilityRole="button">
-            <ThemedText type="small" style={styles.link}>{t('common:actions.clearFilters')}</ThemedText>
-          </Pressable>
-        ) : null}
-      </View>
 
       <View style={styles.selectionBar}>
         <SelectionCheck
@@ -518,6 +524,118 @@ function OrdersList() {
           onCompleted={() => setSelection(clearSelection(activeSelection))}
         />
       ) : null}
+
+      {/* Slide-out filter drawer */}
+      <Modal
+        visible={filterDrawerVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setFilterDrawerVisible(false)}
+      >
+        <Pressable
+          style={styles.drawerBackdrop}
+          onPress={() => setFilterDrawerVisible(false)}
+          accessibilityRole="button"
+          accessibilityLabel={t('common:actions.close')}
+        />
+        <View style={[styles.drawerSheet, drawerSheetStyle]}>
+          <View style={styles.drawerHeader}>
+            <ThemedText type="smallBold">{t('common:labels.filter')}</ThemedText>
+            <Pressable
+              onPress={() => setFilterDrawerVisible(false)}
+              hitSlop={12}
+              accessibilityRole="button"
+              accessibilityLabel={t('common:actions.close')}
+            >
+              <ThemedText type="small" style={[styles.drawerClose, drawerCloseStyle]}>
+                ✕
+              </ThemedText>
+            </Pressable>
+          </View>
+
+          <ScrollView
+            style={styles.drawerContent}
+            contentContainerStyle={styles.drawerContentContainer}
+            keyboardShouldPersistTaps="handled"
+          >
+            <TextField
+              label={t('orders:searchLabel')}
+              value={draftSearch}
+              onChangeText={setDraftSearch}
+              placeholder={t('orders:searchPlaceholder')}
+              autoCapitalize="none"
+              autoCorrect={false}
+              returnKeyType="search"
+              containerStyle={styles.drawerField}
+            />
+            <Dropdown
+              label={t('common:labels.overall')}
+              options={OVERALL_FILTERS.map((option) => ({ value: option.value, label: t(option.labelKey) }))}
+              value={draftOverallStatus ?? null}
+              placeholder={t('common:labels.all')}
+              onChange={(next) => setDraftOverallStatus(next === null ? undefined : (next as OverallStatus))}
+            />
+            <Dropdown
+              label={t('common:labels.cutting')}
+              options={CUTTING_FILTERS.map((option) => ({ value: option.value, label: t(option.labelKey) }))}
+              value={draftCuttingStatus ?? null}
+              placeholder={t('common:labels.all')}
+              onChange={(next) => setDraftCuttingStatus(next === null ? undefined : (next as ProductionStatus))}
+            />
+            <Dropdown
+              label={t('common:labels.operator')}
+              options={OPERATOR_FILTERS.map((option) => ({ value: option.value, label: t(option.labelKey) }))}
+              value={draftOperatorStatus ?? null}
+              placeholder={t('common:labels.all')}
+              onChange={(next) => setDraftOperatorStatus(next === null ? undefined : (next as ProductionStatus))}
+            />
+            <Dropdown
+              label={t('common:labels.sort')}
+              options={SORTS.map((option) => ({ value: option.value, label: t(option.labelKey) }))}
+              value={draftOrdering}
+              placeholder={t('common:labels.all')}
+              onChange={(next) => setDraftOrdering(next ?? '-created_at')}
+            />
+          </ScrollView>
+
+          <View style={styles.drawerActions}>
+            <Pressable
+              onPress={() => {
+                setDraftSearch('');
+                setDraftOverallStatus(undefined);
+                setDraftCuttingStatus(undefined);
+                setDraftOperatorStatus(undefined);
+                setDraftOrdering('-created_at');
+              }}
+              style={styles.drawerClear}
+              accessibilityRole="button"
+              accessibilityLabel={t('common:actions.clear')}
+            >
+              <ThemedText type="small" style={[styles.drawerClearText, drawerClearTextStyle]}>
+                {t('common:actions.clear')}
+              </ThemedText>
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                setSearch(draftSearch);
+                setOverallStatus(draftOverallStatus);
+                setCuttingStatus(draftCuttingStatus);
+                setOperatorStatus(draftOperatorStatus);
+                setOrdering(draftOrdering);
+                setPage(1);
+                setFilterDrawerVisible(false);
+              }}
+              style={[styles.drawerApply, drawerApplyStyle]}
+              accessibilityRole="button"
+              accessibilityLabel={t('common:actions.apply')}
+            >
+              <ThemedText type="smallBold" style={[styles.drawerApplyText, drawerApplyTextStyle]}>
+                {t('common:actions.apply')}
+              </ThemedText>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -547,7 +665,15 @@ const styles = StyleSheet.create({
   toolbar: {
     paddingHorizontal: Spacing.three,
     paddingTop: Spacing.two,
-    gap: Spacing.one,
+    gap: Spacing.two,
+    flexWrap: 'wrap',
+  },
+  filterWrap: {
+    flex: 1,
+    minWidth: 0,
+  },
+  filterFull: {
+    width: '100%',
   },
   selectionBar: {
     flexDirection: 'row',
@@ -650,5 +776,67 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.85,
+  },
+
+  // Slide-out filter drawer
+  drawerBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.45)',
+    justifyContent: 'flex-end',
+  },
+  drawerSheet: {
+    maxHeight: '85%',
+    width: '100%',
+    borderTopLeftRadius: Spacing.three,
+    borderTopRightRadius: Spacing.three,
+    padding: Spacing.three,
+    gap: Spacing.two,
+    paddingBottom: Spacing.five,
+  },
+  drawerHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: Spacing.two,
+  },
+  drawerClose: {},
+  drawerContent: {
+    flexGrow: 1,
+  },
+  drawerContentContainer: {
+    gap: Spacing.two,
+    paddingBottom: Spacing.three,
+  },
+  drawerField: {
+    width: '100%',
+  },
+  drawerActions: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingTop: Spacing.two,
+  },
+  drawerClear: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: Spacing.two,
+  },
+  drawerClearText: {},
+  drawerApply: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: Spacing.two,
+    borderRadius: Spacing.two,
+  },
+  drawerApplyText: {
+    fontWeight: '600',
+  },
+  filterButton: {
+    padding: Spacing.two,
+    borderRadius: Spacing.two,
+  },
+  filterLabel: {
+    fontSize: 13,
+    lineHeight: 20,
+    fontWeight: '600',
   },
 });
