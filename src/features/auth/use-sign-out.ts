@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { Alert } from 'react-native';
+import { useTranslation } from 'react-i18next';
 
 import { useSession } from '@/features/auth/session';
 
@@ -12,20 +13,21 @@ import { useSession } from '@/features/auth/session';
  * choice, so it is explained on the sign-in screen instead.
  */
 export function useSignOut() {
+  const { t } = useTranslation();
   const { logout } = useSession();
 
   return useCallback(() => {
     Alert.alert(
-      'Sign out?',
-      'You will need to sign in again to use POMS on this device.',
+      t('navigation:more.signOutTitle'),
+      t('navigation:more.signOutMessage'),
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: t('common:actions.cancel'), style: 'cancel' },
         {
-          text: 'Sign out',
+          text: t('common:actions.signOut'),
           style: 'destructive',
           onPress: () => void logout(),
         },
       ],
     );
-  }, [logout]);
+  }, [logout, t]);
 }

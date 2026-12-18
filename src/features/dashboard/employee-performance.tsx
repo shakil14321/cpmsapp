@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -58,22 +59,23 @@ export function EmployeeFilterBar({
   onSelect,
   isUpdating = false,
 }: EmployeeFilterBarProps) {
+  const { t } = useTranslation();
   const theme = useTheme();
   const [open, setOpen] = useState(false);
 
   const selected = pickEmployee(rows, selectedId);
-  const label = selected?.employee.full_name ?? 'No employees';
+  const label = selected?.employee.full_name ?? t('dashboard:employee.noEmployees');
   const disabled = rows.length === 0;
 
   return (
     <View style={styles.bar} testID="employee-filter-bar">
       <View style={styles.barRow}>
         <ThemedText type="smallBold" numberOfLines={1} style={styles.barTitle}>
-          Employee-wise order performance
+          {t('dashboard:employee.sectionTitle')}
         </ThemedText>
         {isUpdating ? (
           <ThemedText type="small" themeColor="textSecondary">
-            Updating…
+            {t('common:actions.updating')}
           </ThemedText>
         ) : null}
       </View>
@@ -83,7 +85,7 @@ export function EmployeeFilterBar({
         disabled={disabled}
         onPress={() => setOpen(true)}
         accessibilityRole="button"
-        accessibilityLabel={`Employee: ${label}`}
+        accessibilityLabel={t('dashboard:employee.pickerLabel', { name: label })}
         accessibilityState={{ expanded: open, disabled }}
         style={({ pressed }) => [
           styles.trigger,
@@ -110,9 +112,9 @@ export function EmployeeFilterBar({
 
       <OptionSheet
         visible={open}
-        title="Employee"
+        title={t('dashboard:employee.pickerTitle')}
         searchable
-        emptyLabel="No production employees in your scope."
+        emptyLabel={t('dashboard:employee.emptyOptions')}
         options={rows.map((row) => ({
           value: row.employee.id,
           label: row.employee.full_name,
@@ -145,25 +147,26 @@ export function EmployeePerformanceCard({
   row,
   onPress,
 }: EmployeePerformanceCardProps) {
+  const { t } = useTranslation();
   const theme = useTheme();
   const { employee } = row;
 
   const stats = [
     {
       key: 'assigned',
-      label: 'Assigned',
+      label: t('dashboard:employee.assigned'),
       value: row.assigned_orders,
       tone: theme.colors.tone.progress,
     },
     {
       key: 'completed',
-      label: 'Completed',
+      label: t('dashboard:employee.completed'),
       value: row.completed_orders,
       tone: theme.colors.tone.success,
     },
     {
       key: 'pending',
-      label: 'Pending',
+      label: t('dashboard:employee.pending'),
       value: row.pending_orders,
       tone: theme.colors.tone.pending,
     },
@@ -238,11 +241,12 @@ export function EmployeePerformanceBody({
   employeeId,
   onPressEmployee,
 }: EmployeePerformanceBodyProps) {
+  const { t } = useTranslation();
   if (report.isPending) {
     return (
       <View style={styles.state} testID="employee-performance-loading">
         <ThemedText type="small" themeColor="textSecondary">
-          Loading employee performance…
+          {t('dashboard:employee.loading')}
         </ThemedText>
       </View>
     );
@@ -252,7 +256,7 @@ export function EmployeePerformanceBody({
     return (
       <View style={styles.state} testID="employee-performance-error">
         <ThemedText type="small" themeColor="textSecondary">
-          Employee performance is unavailable right now.
+          {t('dashboard:employee.error')}
         </ThemedText>
       </View>
     );
@@ -264,7 +268,7 @@ export function EmployeePerformanceBody({
     return (
       <View style={styles.state} testID="employee-performance-empty">
         <ThemedText type="small" themeColor="textSecondary">
-          No employee performance data available for your scope.
+          {t('dashboard:employee.empty')}
         </ThemedText>
       </View>
     );

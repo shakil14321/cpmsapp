@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -44,6 +45,7 @@ function AssignOrderDialogBody({
   department,
   current,
 }: AssignOrderDialogProps) {
+  const { t } = useTranslation();
   const theme = useTheme();
   const mutation = useAssignOrder(orderId);
   const options = useAssigneeOptions(department, visible);
@@ -59,10 +61,13 @@ function AssignOrderDialogBody({
         .includes(search.trim().toLowerCase()),
   );
 
-  const label = department === 'CUTTING' ? 'Cutting Man' : 'Operator';
+  const label =
+    department === 'CUTTING'
+      ? t('orders:assignDialog.cuttingLabel')
+      : t('orders:assignDialog.operatorLabel');
   const submit = () => {
     if (!employeeId) {
-      setError('Select an employee to assign.');
+      setError(t('orders:assignDialog.selectEmployeeError'));
       return;
     }
     setError(null);
@@ -71,7 +76,13 @@ function AssignOrderDialogBody({
       {
         onSuccess: () => {
           onClose();
-          Alert.alert('Assignment updated', `${label} assigned on ${orderNumber}.`);
+          Alert.alert(
+            t('orders:assignDialog.mobile.updatedTitle'),
+            t('orders:assignDialog.mobile.updatedBody', {
+              department: label,
+              number: orderNumber,
+            }),
+          );
         },
         onError: (caught) => setError(errorSummary(caught)),
       },
@@ -81,10 +92,15 @@ function AssignOrderDialogBody({
   return (
     <ModalSheet
       visible={visible}
-      title={`Assign ${label}`}
-      description={`Order ${orderNumber}. Currently ${
-        current ? `${current.full_name} (${current.employee_code})` : 'unassigned'
-      }. Reassignment keeps the department status and does not transfer credit.`}
+      title={t('orders:assignDialog.mobile.titleWithDepartment', {
+        department: label,
+      })}
+      description={t('orders:assignDialog.mobile.descriptionWithCurrent', {
+        number: orderNumber,
+        current: current
+          ? `${current.full_name} (${current.employee_code})`
+          : t('orders:assignDialog.unassigned'),
+      })}
       onClose={onClose}
       footer={
         <>
@@ -94,7 +110,11 @@ function AssignOrderDialogBody({
             </ThemedText>
           ) : null}
           <Button
-            label={mutation.isPending ? 'Saving…' : 'Save assignment'}
+            label={
+              mutation.isPending
+                ? t('orders:assignDialog.mobile.saving')
+                : t('orders:assignDialog.submit')
+            }
             loading={mutation.isPending}
             disabled={mutation.isPending || options.isPending || options.isError}
             onPress={submit}
@@ -103,17 +123,17 @@ function AssignOrderDialogBody({
       }
     >
       <TextField
-        label="Search employees"
+        label={t('orders:assignDialog.mobile.searchLabel')}
         value={search}
         onChangeText={setSearch}
-        placeholder="Name or employee code…"
+        placeholder={t('orders:assignDialog.mobile.searchPlaceholder')}
         autoCapitalize="none"
         autoCorrect={false}
       />
 
       {options.isPending ? (
         <ThemedText type="small" themeColor="textSecondary">
-          Loading eligible employees…
+          {t('orders:assignDialog.mobile.loading')}
         </ThemedText>
       ) : options.isError ? (
         <ThemedText type="small" style={styles.error}>
@@ -121,7 +141,7 @@ function AssignOrderDialogBody({
         </ThemedText>
       ) : candidates.length === 0 ? (
         <ThemedText type="small" themeColor="textSecondary">
-          No other active employee belongs to this department.
+          {t('orders:assignDialog.mobile.noCandidates')}
         </ThemedText>
       ) : (
         <View style={styles.list}>

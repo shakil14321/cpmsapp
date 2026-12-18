@@ -2,6 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Link } from 'expo-router';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -35,6 +36,7 @@ export default function ChangePasswordScreen() {
 }
 
 function ChangePasswordBody() {
+  const { t } = useTranslation();
   const [changed, setChanged] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
 
@@ -78,11 +80,11 @@ function ChangePasswordBody() {
   if (changed) {
     return (
       <StateView
-        title="Password updated"
-        description="Your password has been changed. Use the new password the next time you sign in."
+        title={t('authentication:changePassword.doneTitle')}
+        description={t('authentication:changePassword.updated')}
       >
         <Link href="/profile" style={styles.link}>
-          Back to profile
+          {t('common:actions.backToProfile')}
         </Link>
       </StateView>
     );
@@ -100,11 +102,10 @@ function ChangePasswordBody() {
         <ThemedView style={styles.card}>
           <View>
             <ThemedText type="subtitle" style={styles.title}>
-              Change password
+              {t('authentication:changePassword.title')}
             </ThemedText>
             <ThemedText themeColor="textSecondary" type="small">
-              Confirm your current password, then choose a new one. Sessions on
-              other devices stay signed in.
+              {t('authentication:changePassword.descriptionMobile')}
             </ThemedText>
           </View>
 
@@ -116,7 +117,7 @@ function ChangePasswordBody() {
               name="currentPassword"
               render={({ field: { onChange, onBlur, value }, fieldState }) => (
                 <TextField
-                  label="Current password"
+                  label={t('authentication:changePassword.current')}
                   value={value}
                   onChangeText={onChange}
                   onBlur={onBlur}
@@ -134,7 +135,7 @@ function ChangePasswordBody() {
               name="password"
               render={({ field: { onChange, onBlur, value }, fieldState }) => (
                 <TextField
-                  label="New password"
+                  label={t('authentication:changePassword.new')}
                   value={value}
                   onChangeText={onChange}
                   onBlur={onBlur}
@@ -152,7 +153,7 @@ function ChangePasswordBody() {
               name="confirmPassword"
               render={({ field: { onChange, onBlur, value }, fieldState }) => (
                 <TextField
-                  label="Confirm new password"
+                  label={t('authentication:changePassword.confirm')}
                   value={value}
                   onChangeText={onChange}
                   onBlur={onBlur}
@@ -169,13 +170,13 @@ function ChangePasswordBody() {
           </View>
 
           <Button
-            label="Update password"
+            label={t('authentication:changePassword.submit')}
             onPress={() => void onSubmit()}
             loading={isSubmitting}
           />
 
           <Link href="/profile" style={styles.link}>
-            Back to profile
+            {t('common:actions.backToProfile')}
           </Link>
         </ThemedView>
       </ScrollView>

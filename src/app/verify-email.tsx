@@ -1,5 +1,6 @@
 import { Link, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { StyleSheet } from 'react-native';
 
 import { LoadingView, StateView } from '@/components/feedback/screen-states';
@@ -20,6 +21,7 @@ function readTokenParam(value: string | string[] | undefined): string {
  * opened manually in the app.
  */
 export default function VerifyEmailScreen() {
+  const { t } = useTranslation();
   const params = useLocalSearchParams<{ token?: string }>();
   const token = readTokenParam(params.token);
   const [state, setState] = useState<VerifyState>('pending');
@@ -55,28 +57,28 @@ export default function VerifyEmailScreen() {
   if (!token) {
     return (
       <StateView
-        title="Verification failed"
-        description="Missing verification token. Open the link from your email."
+        title={t('authentication:verify.failedTitle')}
+        description={t('authentication:verify.missingTokenMobile')}
       >
         <Link href="/login" style={styles.link}>
-          Back to sign in
+          {t('common:actions.backToSignIn')}
         </Link>
       </StateView>
     );
   }
 
   if (state === 'pending') {
-    return <LoadingView label="Verifying your email…" />;
+    return <LoadingView label={t('authentication:verify.pendingMobile')} />;
   }
 
   if (state === 'verified') {
     return (
       <StateView
-        title="Email verified"
-        description={message || 'Your email address has been verified.'}
+        title={t('authentication:verify.verifiedMobileTitle')}
+        description={message || t('authentication:verify.verifiedDescription')}
       >
         <Link href="/login" style={styles.link}>
-          Go to sign in
+          {t('common:actions.goToSignIn')}
         </Link>
       </StateView>
     );
@@ -84,11 +86,11 @@ export default function VerifyEmailScreen() {
 
   return (
     <StateView
-      title="Verification failed"
-      description={message || 'The verification link is invalid or expired.'}
+      title={t('authentication:verify.failedTitle')}
+      description={message || t('authentication:verify.invalid')}
     >
       <Link href="/login" style={styles.link}>
-        Back to sign in
+        {t('common:actions.backToSignIn')}
       </Link>
     </StateView>
   );

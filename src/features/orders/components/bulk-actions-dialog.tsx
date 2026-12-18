@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Alert, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -9,25 +10,17 @@ import { TextArea } from '@/components/ui/text-area';
 import { TextField } from '@/components/ui/text-field';
 import { Spacing } from '@/constants/theme';
 import { useAssigneeOptions } from '@/features/employees/hooks';
+import { enumLabel } from '@/i18n/labels';
 import { useTheme } from '@/hooks/use-theme';
 import { errorSummary } from '@/lib/api/errors';
 import type {
   DepartmentCode,
   ProductionStatus,
 } from '@/lib/api/types';
+import { formatNumber } from '@/lib/utils/format';
 
 import { useBulkAssign, useBulkUpdateStatus } from '../hooks';
 import type { OrderListParams, SelectionResolveInput } from '../types';
-
-const DEPARTMENTS: { value: DepartmentCode; label: string }[] = [
-  { value: 'CUTTING', label: 'Cutting' },
-  { value: 'OPERATOR', label: 'Operator' },
-];
-
-const STATUSES: { value: ProductionStatus; label: string }[] = [
-  { value: 'PENDING', label: 'Pending' },
-  { value: 'COMPLETED', label: 'Completed' },
-];
 
 type BulkActionsDialogProps = {
   visible: boolean;
@@ -61,6 +54,15 @@ function BulkActionsDialogBody({
   params,
   onCompleted,
 }: BulkActionsDialogProps) {
+  const { t } = useTranslation();
+  const departments: { value: DepartmentCode; label: string }[] = [
+    { value: 'CUTTING', label: enumLabel('department', 'CUTTING') },
+    { value: 'OPERATOR', label: enumLabel('department', 'OPERATOR') },
+  ];
+  const statuses: { value: ProductionStatus; label: string }[] = [
+    { value: 'PENDING', label: enumLabel('production', 'PENDING') },
+    { value: 'COMPLETED', label: enumLabel('production', 'COMPLETED') },
+  ];
   const theme = useTheme();
   const statusMutation = useBulkUpdateStatus(params);
   const assignMutation = useBulkAssign();
@@ -77,8 +79,7 @@ function BulkActionsDialogBody({
   );
 
   const pending = statusMutation.isPending || assignMutation.isPending;
-  const label = department === 'CUTTING' ? 'cutting' : 'operator';
-  const orderWord = count === 1 ? 'order' : 'orders';
+  const label = enumLabel('department', department);
 
   const candidates = (options.data ?? []).filter((employee) =>
     `${employee.full_name} ${employee.employee_code}`
@@ -89,7 +90,7 @@ function BulkActionsDialogBody({
   const submit = () => {
     setError(null);
     if (mode === 'assign' && !employeeId) {
-      setError('Select an employee to assign.');
+      setError(t('orders:bulkAssign.selectEmployeeError'));
       return;
     }
 
@@ -103,8 +104,14 @@ function BulkActionsDialogBody({
         {
           onSuccess: (result) => {
             Alert.alert(
-              result.updated > 0 ? 'Bulk assignment finished' : 'No orders reassigned',
-              `${result.updated} updated · ${result.unchanged} unchanged · ${result.skipped} skipped`,
+              result.updated > 0
+                ? t('orders:bulkAssign.finished')
+                : t('orders:bulkAssign.noneReassigned'),
+              t('orders:bulkAssign.summary', {
+                updated: formatNumber(result.updated),
+                unchanged: formatNumber(result.unchanged),
+                skipped: formatNumber(result.skipped),
+              }),
             );
             onClose();
             onCompleted();
@@ -125,8 +132,14 @@ function BulkActionsDialogBody({
       {
         onSuccess: (result) => {
           Alert.alert(
-            result.updated > 0 ? 'Bulk status update finished' : 'No orders updated',
-            `${result.updated} updated · ${result.unchanged} unchanged · ${result.skipped} skipped`,
+            result.updated > 0
+              ? t('orders:bulkStatus.finished')
+              : t('orders:bulkStatus.noneUpdated'),
+            t('orders:bulkStatus.summary', {
+              updated: formatNumber(result.updated),
+              unchanged: formatNumber(result.unchanged),
+              skipped: formatNumber(result.skipped),
+            }),
           );
           onClose();
           onCompleted();
@@ -141,13 +154,20 @@ function BulkActionsDialogBody({
       visible={visible}
       title={
         mode === 'assign'
-          ? `Assign ${label} for ${count} ${orderWord}`
-          : `Update status for ${count} ${orderWord}`
+          ? t('orders:bulkAssign.title', {
+              department: label,
+              count,
+              formatted: formatNumber(count),
+            })
+          : t('orders:bulkStatus.title', {
+              count,
+              formatted: formatNumber(count),
+            })
       }
       description={
         mode === 'assign'
-          ? `Replaces the current ${label} assignee on every selected order. Each order keeps its department status and no completion credit moves.`
-          : 'Applies one department status to every selected order. Orders you cannot act on are skipped and reported; overall status is recalculated by the server.'
+          ? t('orders:bulkAssign.description', { department: label })
+          : t('orders:bulkStatus.description')
       }
       onClose={onClose}
       footer={
@@ -160,10 +180,16 @@ function BulkActionsDialogBody({
           <Button
             label={
               pending
-                ? 'Saving…'
+                ? t('orders:bulkAssign.saving')
                 : mode === 'assign'
-                  ? `Assign ${count} ${orderWord}`
-                  : `Update ${count} ${orderWord}`
+                  ? t('orders:bulkAssign.submit', {
+                      count,
+                      formatted: formatNumber(count),
+                    })
+                  : t('orders:bulkStatus.submit', {
+                      count,
+                      formatted: formatNumber(count),
+                    })
             }
             loading={pending}
             disabled={pending}
@@ -173,8 +199,8 @@ function BulkActionsDialogBody({
       }
     >
       <ChoiceRow
-        label="Department"
-        options={DEPARTMENTS}
+        label={t('orders:bulkAssign.department')}
+        options={departments}
         value={department}
         onChange={(next) => {
           setDepartment(next);
@@ -187,32 +213,32 @@ function BulkActionsDialogBody({
       {mode === 'status' ? (
         <>
           <ChoiceRow
-            label="New status"
-            options={STATUSES}
+            label={t('orders:bulkStatus.newStatus')}
+            options={statuses}
             value={status}
             onChange={setStatus}
           />
           <TextArea
-            label="Note (optional)"
+            label={t('orders:bulkStatus.noteLabel')}
             value={note}
             onChangeText={setNote}
-            placeholder="Add context to every status-history entry…"
+            placeholder={t('orders:bulkStatus.notePlaceholder')}
             maxLength={1000}
           />
         </>
       ) : (
         <>
           <TextField
-            label="Search employees"
+            label={t('orders:assignDialog.mobile.searchLabel')}
             value={search}
             onChangeText={setSearch}
-            placeholder="Name or employee code…"
+            placeholder={t('orders:assignDialog.mobile.searchPlaceholder')}
             autoCapitalize="none"
             autoCorrect={false}
           />
           {options.isPending ? (
             <ThemedText type="small" themeColor="textSecondary">
-              Loading eligible employees…
+              {t('orders:bulkAssign.loadingEmployees')}
             </ThemedText>
           ) : options.isError ? (
             <ThemedText type="small" style={styles.error}>
@@ -220,7 +246,7 @@ function BulkActionsDialogBody({
             </ThemedText>
           ) : candidates.length === 0 ? (
             <ThemedText type="small" themeColor="textSecondary">
-              No active employee belongs to this department.
+              {t('orders:bulkAssign.noActive')}
             </ThemedText>
           ) : (
             <View style={styles.list}>

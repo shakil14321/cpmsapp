@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -37,6 +38,7 @@ export function ScreenHeader({
   back = false,
   brand = false,
 }: ScreenHeaderProps) {
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const theme = useTheme();
 
@@ -61,7 +63,7 @@ export function ScreenHeader({
           onPress={goBack}
           style={styles.iconButton}
           accessibilityRole="button"
-          accessibilityLabel="Go back"
+          accessibilityLabel={t('common:actions.goBack')}
           hitSlop={8}
         >
           <ChevronLeft color={theme.colors.text} size={24} strokeWidth={2.2} />

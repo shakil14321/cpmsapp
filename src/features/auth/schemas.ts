@@ -1,36 +1,39 @@
 import { z } from 'zod';
 
+import i18n from '@/i18n';
+
 /**
  * Client-side form schemas. These only guard obvious input problems — the
- * backend serializers remain the authority for validation.
+ * backend serializers remain the authority for validation. Messages resolve
+ * through i18n at validation time, so they follow the active language.
  */
 export const loginSchema = z.object({
   identifier: z
     .string()
     .trim()
-    .min(1, 'Enter your email address or username.'),
-  password: z.string().min(1, 'Enter your password.'),
+    .min(1, i18n.t('validation:identifierRequired')),
+  password: z.string().min(1, i18n.t('validation:passwordRequired')),
 });
 
 export const forgotPasswordSchema = z.object({
   email: z
     .string()
     .trim()
-    .min(1, 'Enter your email address.')
-    .email('Enter a valid email address.'),
+    .min(1, i18n.t('validation:emailRequired'))
+    .email(i18n.t('validation:invalidEmail')),
 });
 
 export const resetPasswordSchema = z
   .object({
-    token: z.string().trim().min(1, 'Enter the reset token from your email.'),
+    token: z.string().trim().min(1, i18n.t('validation:resetTokenRequired')),
     password: z
       .string()
-      .min(8, 'Use at least 8 characters.')
-      .regex(/[a-zA-Z]/, 'Include at least one letter.'),
-    confirmPassword: z.string().min(1, 'Confirm your new password.'),
+      .min(8, i18n.t('validation:atLeast8'))
+      .regex(/[a-zA-Z]/, i18n.t('validation:includeLetter')),
+    confirmPassword: z.string().min(1, i18n.t('validation:confirmNewPassword')),
   })
   .refine((value) => value.password === value.confirmPassword, {
-    message: 'Passwords do not match.',
+    message: i18n.t('validation:passwordsDoNotMatch'),
     path: ['confirmPassword'],
   });
 
@@ -38,30 +41,30 @@ export const acceptInvitationSchema = z
   .object({
     password: z
       .string()
-      .min(8, 'Use at least 8 characters.')
-      .regex(/[a-zA-Z]/, 'Include at least one letter.'),
-    confirmPassword: z.string().min(1, 'Confirm your password.'),
+      .min(8, i18n.t('validation:atLeast8'))
+      .regex(/[a-zA-Z]/, i18n.t('validation:includeLetter')),
+    confirmPassword: z.string().min(1, i18n.t('validation:confirmPassword')),
   })
   .refine((value) => value.password === value.confirmPassword, {
-    message: 'Passwords do not match.',
+    message: i18n.t('validation:passwordsDoNotMatch'),
     path: ['confirmPassword'],
   });
 
 export const profileSchema = z.object({
-  fullName: z.string().trim().min(1, 'Enter your full name.'),
+  fullName: z.string().trim().min(1, i18n.t('validation:fullNameRequired')),
 });
 
 export const changePasswordSchema = z
   .object({
-    currentPassword: z.string().min(1, 'Enter your current password.'),
+    currentPassword: z.string().min(1, i18n.t('validation:currentPasswordRequired')),
     password: z
       .string()
-      .min(8, 'Use at least 8 characters.')
-      .regex(/[a-zA-Z]/, 'Include at least one letter.'),
-    confirmPassword: z.string().min(1, 'Confirm your new password.'),
+      .min(8, i18n.t('validation:atLeast8'))
+      .regex(/[a-zA-Z]/, i18n.t('validation:includeLetter')),
+    confirmPassword: z.string().min(1, i18n.t('validation:confirmNewPassword')),
   })
   .refine((value) => value.password === value.confirmPassword, {
-    message: 'Passwords do not match.',
+    message: i18n.t('validation:passwordsDoNotMatch'),
     path: ['confirmPassword'],
   });
 

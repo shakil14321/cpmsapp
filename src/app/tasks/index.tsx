@@ -1,5 +1,6 @@
 import { router, type Href } from 'expo-router';
 import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   FlatList,
   Pressable,
@@ -22,23 +23,20 @@ import { useListTasks } from '@/features/orders/hooks';
 import type { CreationMode, TaskSummary } from '@/features/orders/types';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { errorMessage } from '@/lib/api/errors';
-import { formatDate, formatNumber, humanize } from '@/lib/utils/format';
+import { formatDate, formatNumber } from '@/lib/utils/format';
 
 const PAGE_SIZE = 20;
 
-const MODES: Array<{ value: CreationMode; label: string }> = [
-  { value: 'single' as CreationMode, label: 'Single' },
-  { value: 'separate' as CreationMode, label: 'Separate' },
-  { value: 'combined' as CreationMode, label: 'Combined' },
-  { value: 'all' as CreationMode, label: 'All' },
-];
-
 function TaskRow({ task }: { task: TaskSummary }) {
+  const { t } = useTranslation();
+  const modeLabel = t(`orders:creationModes.${task.creation_mode}`);
   return (
     <Pressable
       onPress={() => router.push(`/tasks/${task.id}` as Href)}
       accessibilityRole="button"
-      accessibilityLabel={`Open task ${task.task_number}`}
+      accessibilityLabel={t('orders:taskList.mobile.openTaskA11y', {
+        number: task.task_number,
+      })}
       style={({ pressed }) => pressed && styles.pressed}
     >
       <Card style={styles.row}>
@@ -49,12 +47,22 @@ function TaskRow({ task }: { task: TaskSummary }) {
           <OverallStatusBadge status={task.aggregate_status} />
         </View>
         <ThemedText type="small" themeColor="textSecondary">
-          {humanize(task.creation_mode)} · {formatNumber(task.order_count)} order
-          {task.order_count === 1 ? '' : 's'} · {formatNumber(task.total_images)} image
-          {task.total_images === 1 ? '' : 's'}
+          {modeLabel} ·{' '}
+          {t('orders:orderCount', {
+            count: task.order_count,
+            formattedCount: formatNumber(task.order_count),
+          })}{' '}
+          ·{' '}
+          {t('orders:taskDetails.imageCount', {
+            count: task.total_images,
+            formatted: formatNumber(task.total_images),
+          })}
         </ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
-          {formatDate(task.created_at)} · {task.created_by?.full_name ?? 'system'}
+          {t('orders:taskList.mobile.createdLine', {
+            date: formatDate(task.created_at),
+            name: task.created_by?.full_name ?? t('orders:taskList.mobile.system'),
+          })}
         </ThemedText>
       </Card>
     </Pressable>
@@ -62,6 +70,13 @@ function TaskRow({ task }: { task: TaskSummary }) {
 }
 
 function TaskList() {
+  const { t } = useTranslation();
+  const modes: Array<{ value: CreationMode; label: string }> = [
+    { value: 'single' as CreationMode, label: t('orders:creationModes.single') },
+    { value: 'separate' as CreationMode, label: t('orders:creationModes.separate') },
+    { value: 'combined' as CreationMode, label: t('orders:creationModes.combined') },
+    { value: 'all' as CreationMode, label: t('orders:creationModes.all') },
+  ];
   const [search, setSearch] = useState('');
   const [mode, setMode] = useState<CreationMode | undefined>();
   const [page, setPage] = useState(1);
@@ -99,18 +114,27 @@ function TaskList() {
       <ScreenHeader
         back
         brand
-        title="Tasks"
-        subtitle={query.data ? `${formatNumber(count)} task${count === 1 ? '' : 's'}` : 'Loading…'}
+        title={t('orders:taskList.title')}
+        subtitle={
+          query.data
+            ? t('orders:taskList.mobile.taskCount', {
+                count,
+                formatted: formatNumber(count),
+              })
+            : t('common:states.loading')
+        }
         right={
           <Pressable
             onPress={() => void query.refetch()}
             disabled={query.isFetching}
             hitSlop={8}
             accessibilityRole="button"
-            accessibilityLabel="Refresh tasks"
+            accessibilityLabel={t('orders:taskList.mobile.refreshA11y')}
           >
             <ThemedText type="small" style={styles.link}>
-              {query.isFetching ? 'Refreshing…' : 'Refresh'}
+              {query.isFetching
+                ? t('common:actions.refreshing')
+                : t('common:actions.refresh')}
             </ThemedText>
           </Pressable>
         }
@@ -118,20 +142,20 @@ function TaskList() {
 
       <View style={styles.toolbar}>
         <TextField
-          label="Search"
+          label={t('common:actions.search')}
           value={search}
           onChangeText={(value) => {
             setSearch(value);
             setPage(1);
           }}
-          placeholder="Task number…"
+          placeholder={t('orders:taskList.mobile.searchPlaceholder')}
           autoCapitalize="none"
           autoCorrect={false}
           returnKeyType="search"
         />
         <ChoiceRow
-          label="Creation mode"
-          options={MODES}
+          label={t('orders:taskList.mobile.creationMode')}
+          options={modes}
           value={mode}
           onChange={(value) => {
             setMode(value);
@@ -147,17 +171,22 @@ function TaskList() {
             }}
             accessibilityRole="button"
           >
-            <ThemedText type="small" style={styles.link}>Clear filters</ThemedText>
+            <ThemedText type="small" style={styles.link}>
+              {t('common:actions.clearFilters')}
+            </ThemedText>
           </Pressable>
         ) : null}
       </View>
 
       {query.isPending ? (
-        <LoadingView label="Loading tasks…" />
+        <LoadingView label={t('orders:taskList.mobile.loading')} />
       ) : query.isError ? (
-        <StateView title="Could not load tasks" description={errorMessage(query.error)}>
+        <StateView
+          title={t('orders:taskList.mobile.loadError')}
+          description={errorMessage(query.error)}
+        >
           <Button
-            label="Retry"
+            label={t('common:actions.retry')}
             variant="secondary"
             onPress={() => void query.refetch()}
             style={styles.retry}
@@ -175,11 +204,15 @@ function TaskList() {
           ListEmptyComponent={
             <View style={styles.empty}>
               <StateView
-                title={hasFilters ? 'No tasks match these filters' : 'No tasks yet'}
+                title={
+                  hasFilters
+                    ? t('orders:taskList.emptyFilteredTitle')
+                    : t('orders:taskList.emptyTitle')
+                }
                 description={
                   hasFilters
-                    ? 'Try a different search term or clear the filters.'
-                    : 'Separate and combined order submissions create tasks automatically.'
+                    ? t('orders:taskList.emptyFilteredDescription')
+                    : t('orders:taskList.mobile.emptyDescription')
                 }
               />
             </View>
@@ -188,17 +221,20 @@ function TaskList() {
             count > 0 ? (
               <View style={styles.pagination}>
                 <Button
-                  label="Previous"
+                  label={t('common:actions.previous')}
                   variant="secondary"
                   disabled={page <= 1 || query.isFetching}
                   onPress={() => setPage((current) => Math.max(1, current - 1))}
                   style={styles.pageButton}
                 />
                 <ThemedText type="small" themeColor="textSecondary">
-                  Page {page} of {totalPages}
+                  {t('common:states.pageOf', {
+                    page: formatNumber(page),
+                    total: formatNumber(totalPages),
+                  })}
                 </ThemedText>
                 <Button
-                  label="Next"
+                  label={t('common:actions.next')}
                   variant="secondary"
                   disabled={!query.data?.next || query.isFetching}
                   onPress={() => setPage((current) => current + 1)}

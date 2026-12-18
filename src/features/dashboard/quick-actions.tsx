@@ -6,6 +6,7 @@ import {
   Target,
   User,
 } from 'lucide-react-native';
+import { useTranslation } from 'react-i18next';
 
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
@@ -14,6 +15,7 @@ import { useSession } from '@/features/auth/session';
 interface QuickLink {
   to: string;
   label: string;
+  labelKey: string;
   icon: React.ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
   color: string;
   permissions: string[];
@@ -24,6 +26,7 @@ const QUICK_LINKS: QuickLink[] = [
   {
     to: '/production',
     label: 'My work',
+    labelKey: 'dashboard:quickActions.myWork',
     icon: Hammer,
     color: '#2e7d32',
     permissions: ['production.update_status'],
@@ -32,6 +35,7 @@ const QUICK_LINKS: QuickLink[] = [
   {
     to: '/orders',
     label: 'Orders',
+    labelKey: 'dashboard:quickActions.orders',
     icon: ClipboardList,
     color: '#8A5A00',
     permissions: ['orders.view_order'],
@@ -40,6 +44,7 @@ const QUICK_LINKS: QuickLink[] = [
   {
     to: '/targets',
     label: 'Targets',
+    labelKey: 'dashboard:quickActions.targets',
     icon: Target,
     color: '#A8326A',
     permissions: ['targets.view_targets'],
@@ -48,6 +53,7 @@ const QUICK_LINKS: QuickLink[] = [
   {
     to: '/profile',
     label: 'My profile',
+    labelKey: 'dashboard:quickActions.profile',
     icon: User,
     color: '#00838f',
     permissions: [],
@@ -56,6 +62,7 @@ const QUICK_LINKS: QuickLink[] = [
 ];
 
 export function QuickActions() {
+  const { t } = useTranslation();
   const { canAny } = useSession();
 
   const links = QUICK_LINKS.filter(
@@ -64,15 +71,18 @@ export function QuickActions() {
 
   return (
     <View style={styles.container}>
-      <ThemedText type="smallBold">Quick actions</ThemedText>
+      <ThemedText type="smallBold">{t('dashboard:quickActions.title')}</ThemedText>
       <View style={styles.grid}>
         {links.map((link) => {
           const Icon = link.icon;
+          const label = t(link.labelKey);
           return (
             <Pressable
               key={link.to}
               disabled={!link.available}
               onPress={() => router.push(link.to as never)}
+              accessibilityRole="button"
+              accessibilityLabel={label}
               style={({ pressed }) => [
                 styles.gridItem,
                 !link.available && styles.linkDisabled,
@@ -85,7 +95,7 @@ export function QuickActions() {
                 </View>
                 <View style={styles.quickLinkContent}>
                   <ThemedText type="smallBold" style={styles.cardLabel}>
-                    {link.label}
+                    {label}
                   </ThemedText>
                 </View>
               </View>

@@ -1,4 +1,5 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { LoadingView, StateView } from '@/components/feedback/screen-states';
@@ -12,9 +13,10 @@ import { Spacing } from '@/constants/theme';
 import { useTask } from '@/features/orders/hooks';
 import type { Order } from '@/features/orders/types';
 import { errorMessage } from '@/lib/api/errors';
-import { formatDate, formatNumber, humanize } from '@/lib/utils/format';
+import { formatDate, formatNumber } from '@/lib/utils/format';
 
 function TaskOrderCard({ order }: { order: Order }) {
+  const { t } = useTranslation();
   return (
     <Card style={styles.orderCard}>
       <View style={styles.orderHeader}>
@@ -28,24 +30,33 @@ function TaskOrderCard({ order }: { order: Order }) {
         version={order.updated_at}
         style={styles.image}
         contentFit="contain"
-        accessibilityLabel={`Order card for ${order.order_number}`}
+        accessibilityLabel={t('orders:orderCardA11y', {
+          number: order.order_number,
+        })}
       />
       <ThemedText type="small" themeColor="textSecondary">
-        Cutting: {order.cutting_man?.full_name ?? 'Unassigned'} · Operator:{' '}
-        {order.operator?.full_name ?? 'Unassigned'}
+        {t('orders:employeeOrders.assigneesLine', {
+          cutting:
+            order.cutting_man?.full_name ?? t('orders:taskDetails.unassigned'),
+          operator:
+            order.operator?.full_name ?? t('orders:taskDetails.unassigned'),
+        })}
       </ThemedText>
     </Card>
   );
 }
 
 function TaskDetail({ taskId }: { taskId: string }) {
+  const { t } = useTranslation();
   const query = useTask(taskId);
 
   if (query.isPending) {
     return (
       <>
-        <Stack.Screen options={{ title: 'Task' }} />
-        <LoadingView label="Loading task…" />
+        <Stack.Screen
+          options={{ title: t('orders:taskDetails.mobile.taskTitle') }}
+        />
+        <LoadingView label={t('orders:taskDetails.loading')} />
       </>
     );
   }
@@ -53,13 +64,19 @@ function TaskDetail({ taskId }: { taskId: string }) {
   if (query.isError || !query.data) {
     return (
       <>
-        <Stack.Screen options={{ title: 'Task' }} />
+        <Stack.Screen
+          options={{ title: t('orders:taskDetails.mobile.taskTitle') }}
+        />
         <StateView
-          title="Could not load this task"
-          description={query.isError ? errorMessage(query.error) : 'The task no longer exists.'}
+          title={t('orders:taskDetails.mobile.loadError')}
+          description={
+            query.isError
+              ? errorMessage(query.error)
+              : t('orders:taskDetails.mobile.notFoundDescription')
+          }
         >
           <Button
-            label="Retry"
+            label={t('common:actions.retry')}
             variant="secondary"
             onPress={() => void query.refetch()}
             style={styles.retry}
@@ -77,48 +94,74 @@ function TaskDetail({ taskId }: { taskId: string }) {
       <ScreenHeader
         back
         title={task.task_number}
-        subtitle={`${formatNumber(task.order_count)} order${task.order_count === 1 ? '' : 's'} · ${humanize(task.creation_mode)}`}
+        subtitle={`${t('orders:orderCount', {
+          count: task.order_count,
+          formattedCount: formatNumber(task.order_count),
+        })} · ${t(`orders:creationModes.${task.creation_mode}`)}`}
         right={<OverallStatusBadge status={task.aggregate_status} />}
       />
 
       <Card style={styles.card}>
-        <ThemedText type="smallBold">Task details</ThemedText>
+        <ThemedText type="smallBold">
+          {t('orders:taskDetails.mobile.detailsTitle')}
+        </ThemedText>
         <View style={styles.metaRow}>
-          <ThemedText type="small" themeColor="textSecondary">Creation mode</ThemedText>
-          <ThemedText type="smallBold">{humanize(task.creation_mode)}</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {t('orders:taskDetails.creationMode')}
+          </ThemedText>
+          <ThemedText type="smallBold">
+            {t(`orders:creationModes.${task.creation_mode}`)}
+          </ThemedText>
         </View>
         <View style={styles.metaRow}>
-          <ThemedText type="small" themeColor="textSecondary">Orders</ThemedText>
-          <ThemedText type="smallBold">{formatNumber(task.order_count)}</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {t('orders:taskDetails.mobile.orders')}
+          </ThemedText>
+          <ThemedText type="smallBold">
+            {formatNumber(task.order_count)}
+          </ThemedText>
         </View>
         <View style={styles.metaRow}>
-          <ThemedText type="small" themeColor="textSecondary">Total images</ThemedText>
-          <ThemedText type="smallBold">{formatNumber(task.total_images)}</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {t('orders:taskDetails.totalImages')}
+          </ThemedText>
+          <ThemedText type="smallBold">
+            {formatNumber(task.total_images)}
+          </ThemedText>
         </View>
         <View style={styles.metaRow}>
-          <ThemedText type="small" themeColor="textSecondary">Created</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {t('orders:taskDetails.created')}
+          </ThemedText>
           <ThemedText type="smallBold">{formatDate(task.created_at)}</ThemedText>
         </View>
         <View style={styles.metaRow}>
-          <ThemedText type="small" themeColor="textSecondary">Created by</ThemedText>
-          <ThemedText type="smallBold">{task.created_by?.full_name ?? 'system'}</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {t('orders:taskDetails.createdBy')}
+          </ThemedText>
+          <ThemedText type="smallBold">
+            {task.created_by?.full_name ?? t('orders:taskDetails.mobile.system')}
+          </ThemedText>
         </View>
         <ThemedText type="small" themeColor="textSecondary">
-          Aggregate status is derived by the backend from this task&apos;s orders.
-          Tasks are read-only; open an order to work on it.
+          {t('orders:taskDetails.mobile.aggregateNote')}
         </ThemedText>
       </Card>
 
       <View style={styles.listHeader}>
-        <ThemedText type="smallBold">Orders in this task</ThemedText>
+        <ThemedText type="smallBold">
+          {t('orders:taskDetails.mobile.ordersInTask')}
+        </ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
-          {formatNumber(task.orders.length)} loaded
+          {t('orders:taskDetails.mobile.loaded', {
+            formatted: formatNumber(task.orders.length),
+          })}
         </ThemedText>
       </View>
 
       {task.orders.length === 0 ? (
         <ThemedText type="small" themeColor="textSecondary">
-          This task has no orders.
+          {t('orders:taskDetails.noOrders')}
         </ThemedText>
       ) : (
         task.orders.map((order) => <TaskOrderCard key={order.id} order={order} />)
@@ -135,6 +178,7 @@ function TaskDetail({ taskId }: { taskId: string }) {
  * `AuthenticatedImage`; the backend response is untouched.
  */
 export default function TaskDetailsScreen() {
+  const { t } = useTranslation();
   const params = useLocalSearchParams();
   const rawId = params.id;
   const taskId = Array.isArray(rawId) ? rawId[0] : rawId;
@@ -142,8 +186,13 @@ export default function TaskDetailsScreen() {
   if (!taskId) {
     return (
       <>
-        <Stack.Screen options={{ title: 'Task' }} />
-        <StateView title="Task unavailable" description="No task was selected." />
+        <Stack.Screen
+          options={{ title: t('orders:taskDetails.mobile.taskTitle') }}
+        />
+        <StateView
+          title={t('orders:taskDetails.mobile.unavailableTitle')}
+          description={t('orders:taskDetails.mobile.unavailableDescription')}
+        />
       </>
     );
   }

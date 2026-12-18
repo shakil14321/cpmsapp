@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Alert, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -7,9 +8,10 @@ import { ChoiceRow } from '@/components/ui/choice-row';
 import { TextArea } from '@/components/ui/text-area';
 import { Spacing } from '@/constants/theme';
 import { useSession } from '@/features/auth/session';
+import { enumLabel } from '@/i18n/labels';
 import { errorMessage, errorSummary } from '@/lib/api/errors';
 import type { NoteDepartment } from '@/lib/api/types';
-import { formatDate, humanize } from '@/lib/utils/format';
+import { formatDate, formatNumber } from '@/lib/utils/format';
 
 import {
   useCreateOrderNote,
@@ -18,19 +20,7 @@ import {
   useOrderNotes,
 } from '../hooks';
 
-const TABS = [
-  { value: 'assignments', label: 'Assignments' },
-  { value: 'history', label: 'Status history' },
-  { value: 'notes', label: 'Notes' },
-] as const;
-
-type Tab = (typeof TABS)[number]['value'];
-
-const NOTE_DEPARTMENTS: { value: NoteDepartment; label: string }[] = [
-  { value: 'GENERAL', label: 'General' },
-  { value: 'CUTTING', label: 'Cutting' },
-  { value: 'OPERATOR', label: 'Operator' },
-];
+type Tab = 'assignments' | 'history' | 'notes';
 
 function Pager({
   page,
@@ -43,22 +33,26 @@ function Pager({
   pageSize: number;
   onChange: (page: number) => void;
 }) {
+  const { t } = useTranslation();
   const totalPages = Math.max(1, Math.ceil(count / pageSize));
   if (totalPages <= 1) return null;
   return (
     <View style={styles.pager}>
       <Button
-        label="Previous"
+        label={t('common:actions.previous')}
         variant="secondary"
         disabled={page <= 1}
         onPress={() => onChange(page - 1)}
         style={styles.pagerButton}
       />
       <ThemedText type="small" themeColor="textSecondary">
-        Page {page} of {totalPages}
+        {t('common:states.pageOf', {
+          page: formatNumber(page),
+          total: formatNumber(totalPages),
+        })}
       </ThemedText>
       <Button
-        label="Next"
+        label={t('common:actions.next')}
         variant="secondary"
         disabled={page >= totalPages}
         onPress={() => onChange(page + 1)}
@@ -69,12 +63,17 @@ function Pager({
 }
 
 function Assignments({ orderId }: { orderId: string }) {
+  const { t } = useTranslation();
   const [page, setPage] = useState(1);
   const query = useOrderAssignments(orderId, page);
   const rows = query.data?.results ?? [];
 
   if (query.isPending) {
-    return <ThemedText type="small" themeColor="textSecondary">Loading assignments…</ThemedText>;
+    return (
+      <ThemedText type="small" themeColor="textSecondary">
+        {t('orders:activity.mobile.loadingAssignments')}
+      </ThemedText>
+    );
   }
   if (query.isError) {
     return <ThemedText type="small" style={styles.error}>{errorMessage(query.error)}</ThemedText>;
@@ -82,7 +81,7 @@ function Assignments({ orderId }: { orderId: string }) {
   if (rows.length === 0) {
     return (
       <ThemedText type="small" themeColor="textSecondary">
-        No assignment history yet. Assignments are recorded automatically.
+        {t('orders:activity.mobile.noAssignments')}
       </ThemedText>
     );
   }
@@ -92,7 +91,9 @@ function Assignments({ orderId }: { orderId: string }) {
       {rows.map((entry) => (
         <View key={entry.id} style={styles.entry}>
           <View style={styles.entryHeader}>
-            <ThemedText type="smallBold">{humanize(entry.department)}</ThemedText>
+            <ThemedText type="smallBold">
+              {enumLabel("department", entry.department)}
+            </ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
               {formatDate(entry.assigned_at)}
             </ThemedText>
@@ -100,11 +101,15 @@ function Assignments({ orderId }: { orderId: string }) {
           <ThemedText type="small">
             {entry.previous_employee
               ? `${entry.previous_employee.full_name} → `
-              : 'Unassigned → '}
+              : `${t('orders:details.unassigned')} → `}
             <ThemedText type="smallBold">{entry.new_employee.full_name}</ThemedText>
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
-            by {entry.assigned_by?.full_name ?? 'system'}
+            {t('orders:activity.mobile.by', {
+              name:
+                entry.assigned_by?.full_name ??
+                t('orders:activity.mobile.system'),
+            })}
           </ThemedText>
         </View>
       ))}
@@ -114,12 +119,17 @@ function Assignments({ orderId }: { orderId: string }) {
 }
 
 function History({ orderId }: { orderId: string }) {
+  const { t } = useTranslation();
   const [page, setPage] = useState(1);
   const query = useOrderHistory(orderId, page);
   const rows = query.data?.results ?? [];
 
   if (query.isPending) {
-    return <ThemedText type="small" themeColor="textSecondary">Loading status history…</ThemedText>;
+    return (
+      <ThemedText type="small" themeColor="textSecondary">
+        {t('orders:activity.mobile.loadingHistory')}
+      </ThemedText>
+    );
   }
   if (query.isError) {
     return <ThemedText type="small" style={styles.error}>{errorMessage(query.error)}</ThemedText>;
@@ -127,7 +137,7 @@ function History({ orderId }: { orderId: string }) {
   if (rows.length === 0) {
     return (
       <ThemedText type="small" themeColor="textSecondary">
-        No status changes yet. Every real transition is recorded here.
+        {t('orders:activity.mobile.noHistory')}
       </ThemedText>
     );
   }
@@ -137,13 +147,16 @@ function History({ orderId }: { orderId: string }) {
       {rows.map((entry) => (
         <View key={entry.id} style={styles.entry}>
           <View style={styles.entryHeader}>
-            <ThemedText type="smallBold">{humanize(entry.department)}</ThemedText>
+            <ThemedText type="smallBold">
+              {enumLabel("department", entry.department)}
+            </ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
               {formatDate(entry.created_at)}
             </ThemedText>
           </View>
           <ThemedText type="small">
-            {humanize(entry.previous_status)} → {humanize(entry.new_status)}
+            {enumLabel('production', entry.previous_status)} →{' '}
+            {enumLabel('production', entry.new_status)}
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary">
             {entry.employee.full_name}
@@ -157,6 +170,7 @@ function History({ orderId }: { orderId: string }) {
 }
 
 function Notes({ orderId }: { orderId: string }) {
+  const { t } = useTranslation();
   const { can } = useSession();
   const [page, setPage] = useState(1);
   const [body, setBody] = useState('');
@@ -165,11 +179,16 @@ function Notes({ orderId }: { orderId: string }) {
   const query = useOrderNotes(orderId, page);
   const createNote = useCreateOrderNote(orderId);
   const rows = query.data?.results ?? [];
+  const noteDepartments: { value: NoteDepartment; label: string }[] = [
+    { value: 'GENERAL', label: t('orders:activity.noteGeneral') },
+    { value: 'CUTTING', label: t('orders:activity.noteCutting') },
+    { value: 'OPERATOR', label: t('orders:activity.noteOperator') },
+  ];
 
   const submit = () => {
     setError(null);
     if (!body.trim()) {
-      setError('Write a note before saving.');
+      setError(t('orders:activity.noteRequired'));
       return;
     }
     createNote.mutate(
@@ -178,7 +197,10 @@ function Notes({ orderId }: { orderId: string }) {
         onSuccess: () => {
           setBody('');
           setPage(1);
-          Alert.alert('Note added', 'The note is visible to everyone with access.');
+          Alert.alert(
+            t('orders:activity.noteAdded'),
+            t('orders:activity.noteAddedBody'),
+          );
         },
         onError: (caught) => setError(errorSummary(caught)),
       },
@@ -190,21 +212,25 @@ function Notes({ orderId }: { orderId: string }) {
       {can('orders.create_note') ? (
         <View style={styles.composer}>
           <ChoiceRow
-            label="Department"
-            options={NOTE_DEPARTMENTS}
+            label={t('orders:activity.noteDepartment')}
+            options={noteDepartments}
             value={department}
             onChange={setDepartment}
           />
           <TextArea
-            label="Add a note"
+            label={t('orders:activity.addNote')}
             value={body}
             onChangeText={setBody}
-            placeholder="Describe a problem, decision or handover detail…"
+            placeholder={t('orders:activity.notePlaceholder')}
             maxLength={2000}
           />
           {error ? <ThemedText type="small" style={styles.error}>{error}</ThemedText> : null}
           <Button
-            label={createNote.isPending ? 'Saving…' : 'Add note'}
+            label={
+              createNote.isPending
+                ? t('orders:details.saving')
+                : t('orders:activity.addNoteButton')
+            }
             loading={createNote.isPending}
             onPress={submit}
           />
@@ -212,12 +238,14 @@ function Notes({ orderId }: { orderId: string }) {
       ) : null}
 
       {query.isPending ? (
-        <ThemedText type="small" themeColor="textSecondary">Loading notes…</ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          {t('orders:activity.mobile.loadingNotes')}
+        </ThemedText>
       ) : query.isError ? (
         <ThemedText type="small" style={styles.error}>{errorMessage(query.error)}</ThemedText>
       ) : rows.length === 0 ? (
         <ThemedText type="small" themeColor="textSecondary">
-          No notes yet. Notes capture problems and context for this order.
+          {t('orders:activity.mobile.noNotes')}
         </ThemedText>
       ) : (
         rows.map((note) => (
@@ -231,7 +259,8 @@ function Notes({ orderId }: { orderId: string }) {
               </ThemedText>
             </View>
             <ThemedText type="small" themeColor="textSecondary">
-              {note.author.employee_code} · {humanize(note.department)}
+              {note.author.employee_code} ·{' '}
+              {enumLabel("department", note.department)}
             </ThemedText>
             <ThemedText type="small">{note.body}</ThemedText>
           </View>
@@ -249,8 +278,14 @@ function Notes({ orderId }: { orderId: string }) {
  * independently, so hiding is a usability affordance only.
  */
 export function OrderActivity({ orderId }: { orderId: string }) {
+  const { t } = useTranslation();
   const { can } = useSession();
-  const available = TABS.filter((tab) => {
+  const tabs: { value: Tab; label: string }[] = [
+    { value: 'assignments', label: t('orders:taskDetails.tabs.assignments') },
+    { value: 'history', label: t('orders:taskDetails.tabs.history') },
+    { value: 'notes', label: t('orders:taskDetails.tabs.notes') },
+  ];
+  const available = tabs.filter((tab) => {
     if (tab.value === 'assignments') return can('orders.view_assignments');
     if (tab.value === 'history') return can('orders.view_history');
     return can('orders.view_notes');
@@ -264,8 +299,7 @@ export function OrderActivity({ orderId }: { orderId: string }) {
   if (available.length === 0) {
     return (
       <ThemedText type="small" themeColor="textSecondary">
-        You do not have permission to view assignment history, status history or
-        notes for this order.
+        {t('orders:details.noTabAccess')}
       </ThemedText>
     );
   }

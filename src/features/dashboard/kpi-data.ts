@@ -12,6 +12,7 @@
  * sweeping cards render an explicit unavailable state.
  */
 import type { DashboardReport, ProductionReport } from '@/features/reports/types';
+import i18n from '@/i18n';
 import type { ProductionStatus } from '@/lib/api/types';
 import { formatNumber } from '@/lib/utils/format';
 
@@ -100,7 +101,9 @@ export function buildKpiGroups({
       ? 'loading'
       : 'unavailable';
   const productionFallback =
-    productionState === 'loading' ? 'Loading production report…' : 'Production report unavailable';
+    productionState === 'loading'
+      ? i18n.t('dashboard:kpi.loadingProduction')
+      : i18n.t('dashboard:kpi.productionUnavailable');
 
   const cuttingPending = count(production?.cutting.PENDING);
   const cuttingCompleted = count(production?.cutting.COMPLETED);
@@ -127,19 +130,19 @@ export function buildKpiGroups({
   return [
     {
       key: 'primary',
-      title: 'Primary KPIs',
+      title: i18n.t('dashboard:kpi.groups.primary'),
       subtitle: '',
       items: [
         {
           key: 'total-orders',
-          label: 'Total orders',
+          label: i18n.t('dashboard:kpi.labels.totalOrders'),
           value: figure('ready', totalOrders),
           tone: 'navy',
           state: 'ready',
         },
         {
           key: 'pending-orders',
-          label: 'Pending orders',
+          label: i18n.t('dashboard:kpi.labels.pendingOrders'),
           value: figure('ready', pendingOrders),
           progress: pendingShare,
           tone: 'amber',
@@ -147,7 +150,7 @@ export function buildKpiGroups({
         },
         {
           key: 'completed-orders',
-          label: 'Completed orders',
+          label: i18n.t('dashboard:kpi.labels.completedOrders'),
           value: figure('ready', completedOrders),
           progress: completedShare,
           tone: 'green',
@@ -155,7 +158,7 @@ export function buildKpiGroups({
         },
         {
           key: 'production-staff',
-          label: 'Production staff',
+          label: i18n.t('dashboard:kpi.labels.productionStaff'),
           value: figure('ready', count(dashboard.active_employees)),
           tone: 'pink',
           state: 'ready',
@@ -164,20 +167,20 @@ export function buildKpiGroups({
     },
     {
       key: 'production',
-      title: 'Production overview',
+      title: i18n.t('dashboard:kpi.groups.production'),
       subtitle: '',
       footnote: undefined,
       items: [
         {
           key: 'cutting-pending',
-          label: 'Cutting pending',
+          label: i18n.t('dashboard:kpi.labels.cuttingPending'),
           value: figure(cuttingState, cuttingPending),
           tone: 'navy',
           state: cuttingState,
         },
         {
           key: 'cutting-completed',
-          label: 'Cutting completed',
+          label: i18n.t('dashboard:kpi.labels.cuttingCompleted'),
           value: figure(cuttingState, cuttingCompleted),
           progress: cuttingState === 'ready' ? cuttingShare : undefined,
           tone: 'lime',
@@ -185,14 +188,14 @@ export function buildKpiGroups({
         },
         {
           key: 'sweeping-pending',
-          label: 'Sweeping pending',
+          label: i18n.t('dashboard:kpi.labels.sweepingPending'),
           value: figure(sweepingState, sweepingPending),
           tone: 'pink',
           state: sweepingState,
         },
         {
           key: 'sweeping-completed',
-          label: 'Sweeping completed',
+          label: i18n.t('dashboard:kpi.labels.sweepingCompleted'),
           value: figure(sweepingState, sweepingCompleted),
           progress: sweepingState === 'ready' ? sweepingShare : undefined,
           tone: 'pink',
@@ -202,19 +205,19 @@ export function buildKpiGroups({
     },
     {
       key: 'performance',
-      title: 'Performance',
+      title: i18n.t('dashboard:kpi.groups.performance'),
       subtitle: '',
       items: [
         {
           key: 'completed-today',
-          label: 'Completed today',
+          label: i18n.t('dashboard:kpi.labels.completedToday'),
           value: figure('ready', count(dashboard.orders_completed_today)),
           tone: 'green',
           state: 'ready',
         },
         {
           key: 'completion-rate',
-          label: 'Completion rate',
+          label: i18n.t('dashboard:kpi.labels.completionRate'),
           value:
             completionRate === undefined
               ? KPI_PLACEHOLDER

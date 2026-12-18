@@ -1,10 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useColorScheme } from 'react-native';
 
 import { SessionProvider } from '@/features/auth/session';
 import { useTheme } from '@/hooks/use-theme';
+import { initI18n } from '@/i18n';
 import { normalizeError } from '@/lib/api/errors';
 
 /**
@@ -36,10 +38,26 @@ const queryClient = new QueryClient({
  *  - pushed screens use the native stack header, styled from the brand tokens;
  *  - auth screens render no native header because each already carries its own
  *    title, so no screen shows two headers.
+ *
+ * The saved language preference is loaded before the navigator renders, so a
+ * returning Bengali user never sees an English flash. A storage failure falls
+ * back to English and never blocks the app.
  */
 export default function RootLayout() {
+  const { t } = useTranslation();
   const colorScheme = useColorScheme();
   const theme = useTheme();
+  const [languageReady, setLanguageReady] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void initI18n().finally(() => {
+      if (active) setLanguageReady(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const navigationTheme = useMemo(() => {
     const base = colorScheme === 'dark' ? DarkTheme : DefaultTheme;
@@ -56,6 +74,8 @@ export default function RootLayout() {
       },
     };
   }, [colorScheme, theme]);
+
+  if (!languageReady) return null;
 
   return (
     <ThemeProvider value={navigationTheme}>
@@ -85,33 +105,33 @@ export default function RootLayout() {
             <Stack.Screen name="accept-invitation" options={{ headerShown: false }} />
 
             {/* Pushed from the Orders and My work tabs. */}
-            <Stack.Screen name="orders/[id]" options={{ title: 'Order' }} />
-            <Stack.Screen name="orders/new" options={{ title: 'New order' }} />
-            <Stack.Screen name="orders/employee" options={{ title: 'Employee orders' }} />
+            <Stack.Screen name="orders/[id]" options={{ title: t('navigation:screenTitles.order') }} />
+            <Stack.Screen name="orders/new" options={{ title: t('navigation:screenTitles.newOrder') }} />
+            <Stack.Screen name="orders/employee" options={{ title: t('navigation:screenTitles.employeeOrders') }} />
 
             {/* More menu destinations. */}
             <Stack.Screen name="tasks/index" options={{ headerShown: false }} />
             <Stack.Screen name="tasks/[id]" options={{ headerShown: false }} />
-            <Stack.Screen name="employees/index" options={{ title: 'Employees' }} />
-            <Stack.Screen name="employees/[id]" options={{ title: 'Employee' }} />
-            <Stack.Screen name="employees/new" options={{ title: 'New employee' }} />
-            <Stack.Screen name="reports" options={{ title: 'Reports' }} />
-            <Stack.Screen name="targets/[id]" options={{ title: 'Target' }} />
-            <Stack.Screen name="targets/new" options={{ title: 'New target' }} />
-            <Stack.Screen name="targets/edit" options={{ title: 'Edit target' }} />
+            <Stack.Screen name="employees/index" options={{ title: t('navigation:screenTitles.employees') }} />
+            <Stack.Screen name="employees/[id]" options={{ title: t('navigation:screenTitles.employee') }} />
+            <Stack.Screen name="employees/new" options={{ title: t('navigation:screenTitles.newEmployee') }} />
+            <Stack.Screen name="reports" options={{ title: t('navigation:screenTitles.reports') }} />
+            <Stack.Screen name="targets/[id]" options={{ title: t('navigation:screenTitles.target') }} />
+            <Stack.Screen name="targets/new" options={{ title: t('navigation:screenTitles.newTarget') }} />
+            <Stack.Screen name="targets/edit" options={{ title: t('navigation:screenTitles.editTarget') }} />
 
             {/* Administration. */}
-            <Stack.Screen name="admin/roles/index" options={{ title: 'Roles' }} />
-            <Stack.Screen name="admin/permissions" options={{ title: 'Permissions' }} />
+            <Stack.Screen name="admin/roles/index" options={{ title: t('navigation:screenTitles.roles') }} />
+            <Stack.Screen name="admin/permissions" options={{ title: t('navigation:screenTitles.permissions') }} />
             <Stack.Screen
               name="admin/departments/index"
-              options={{ title: 'Departments' }}
+              options={{ title: t('navigation:screenTitles.departments') }}
             />
-            <Stack.Screen name="admin/users/[id]" options={{ title: 'User access' }} />
+            <Stack.Screen name="admin/users/[id]" options={{ title: t('navigation:screenTitles.userAccess') }} />
 
             {/* Account. */}
-            <Stack.Screen name="profile" options={{ title: 'Profile' }} />
-            <Stack.Screen name="change-password" options={{ title: 'Change password' }} />
+            <Stack.Screen name="profile" options={{ title: t('navigation:screenTitles.profile') }} />
+            <Stack.Screen name="change-password" options={{ title: t('navigation:screenTitles.changePassword') }} />
           </Stack>
         </SessionProvider>
       </QueryClientProvider>

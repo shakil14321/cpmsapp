@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router, Stack, type Href } from 'expo-router';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { RequirePermission } from '@/components/guards/require-permission';
@@ -21,10 +22,10 @@ import {
   useCreateTargetConfiguration,
   useTargetEmployees,
 } from '@/features/targets/hooks';
+import { enumLabel } from '@/i18n/labels';
 import { useTheme } from '@/hooks/use-theme';
 import { errorSummary } from '@/lib/api/errors';
-import { DEPARTMENTS, type DepartmentCode } from '@/lib/api/types';
-import { humanize } from '@/lib/utils/format';
+import type { DepartmentCode } from '@/lib/api/types';
 
 function DepartmentChip({
   label,
@@ -35,13 +36,16 @@ function DepartmentChip({
   active: boolean;
   onPress: () => void;
 }) {
+  const { t } = useTranslation();
   const theme = useTheme();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: active }}
-      accessibilityLabel={`Department ${label}`}
+      accessibilityLabel={t('targets:mobileForm.departmentChipA11y', {
+        department: label,
+      })}
       style={[
         styles.chip,
         {
@@ -74,6 +78,7 @@ function AddToDepartment({
   department: DepartmentCode;
   label: string;
 }) {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const departments = useDepartments({ page_size: 200, is_active: true });
   const target =
@@ -84,7 +89,11 @@ function AddToDepartment({
   return (
     <View style={styles.field}>
       <Button
-        label={add.isPending ? 'Adding…' : `Add to ${label}`}
+        label={
+          add.isPending
+            ? t('targets:mobileForm.adding')
+            : t('targets:mobileForm.addTo', { department: label })
+        }
         variant="secondary"
         loading={add.isPending}
         disabled={!target || add.isPending}
@@ -129,8 +138,10 @@ function AddToDepartment({
  * and targets.
  */
 function NewTargetForm() {
+  const { t } = useTranslation();
   const theme = useTheme();
   const { can } = useSession();
+  const departments: DepartmentCode[] = ['CUTTING', 'OPERATOR'];
   const create = useCreateTargetConfiguration();
   const canViewEmployees = can('employees.view_employee');
   const employees = useTargetEmployees(canViewEmployees);
@@ -148,9 +159,9 @@ function NewTargetForm() {
   // hidden employee looks like a broken form. Membership is checked below and
   // can be added in one tap when the account is allowed to manage members.
   const candidates = employees.data ?? [];
-  const departmentLabel =
-    DEPARTMENTS.find((option) => option.value === department)?.label ??
-    'this department';
+  const departmentLabel = department
+    ? enumLabel('department', department)
+    : t('targets:mobileForm.thisDepartment');
   const canManageMembers = can('departments.manage_members');
 
   const selectedEmployee =
@@ -164,30 +175,36 @@ function NewTargetForm() {
     value: employee.id,
     label: employee.full_name,
     description: `${employee.employee_code} · ${
-      employee.departments.map(humanize).join(', ') || 'No department'
+      employee.departments
+        .map((item) => enumLabel('department', item))
+        .join(', ') || t('targets:mobileForm.noDepartment')
     }`,
   }));
 
   const validate = () => {
     const next: Record<string, string> = {};
-    if (!department) next.department = 'Select a department.';
+    if (!department)
+      next.department = t('validation:selectDepartment');
     if (!employeeId) {
-      next.employee = 'Select an employee.';
+      next.employee = t('validation:selectEmployee');
     } else if (!isMember) {
-      next.employee = `${selectedEmployee?.full_name ?? 'This employee'} is not in the ${departmentLabel} department. Add the employee to it first.`;
+      next.employee = t('targets:mobileForm.notMemberShort', {
+        name: selectedEmployee?.full_name ?? t('targets:mobileForm.thisEmployee'),
+        department: departmentLabel,
+      });
     }
 
     const daily = Number(dailyTarget);
     if (!Number.isInteger(daily) || daily < 1) {
-      next.daily_target = 'Enter a whole number of at least 1.';
+      next.daily_target = t('validation:atLeast1');
     }
 
     const weekly = Number(weeklyTarget);
     if (!Number.isInteger(weekly) || weekly < 1) {
-      next.weekly_target = 'Enter a whole number of at least 1.';
+      next.weekly_target = t('validation:atLeast1');
     }
 
-    if (notes.trim().length > 500) next.notes = 'At most 500 characters.';
+    if (notes.trim().length > 500) next.notes = t('validation:max500');
 
     setErrors(next);
     return Object.keys(next).length === 0;
@@ -208,11 +225,11 @@ function NewTargetForm() {
       {
         onSuccess: () => {
           Alert.alert(
-            'Target configured',
-            'The daily target starts the next day and the weekly target starts the next Monday, as a full Monday–Sunday week. Nothing starts on the creation day.',
+            t('targets:mobileForm.configuredTitle'),
+            t('targets:mobileForm.configuredBody'),
             [
               {
-                text: 'OK',
+                text: t('common:actions.ok'),
                 onPress: () =>
                   router.canGoBack()
                     ? router.back()
@@ -231,33 +248,36 @@ function NewTargetForm() {
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
     >
-      <Stack.Screen options={{ title: 'New target' }} />
+      <Stack.Screen
+        options={{ title: t('navigation:screenTitles.newTarget') }}
+      />
 
       <Card style={styles.card}>
-        <ThemedText type="smallBold">How targets are created</ThemedText>
+        <ThemedText type="smallBold">
+          {t('targets:mobileForm.howCreatedTitle')}
+        </ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
-          A target configuration repeats automatically. The daily target starts
-          the next day and the weekly target starts the next Monday, as a full
-          Monday–Sunday week. Nothing applies to the creation day or to a day
-          that has already passed.
+          {t('targets:mobileForm.howCreatedBody')}
         </ThemedText>
       </Card>
 
       <Card style={styles.card}>
-        <ThemedText type="smallBold">Employee and department</ThemedText>
+        <ThemedText type="smallBold">
+          {t('targets:mobileForm.employeeDeptTitle')}
+        </ThemedText>
 
         <View style={styles.field}>
           <ThemedText type="smallBold" themeColor="textSecondary">
-            Department
+            {t('common:labels.department')}
           </ThemedText>
           <View style={styles.chipRow}>
-            {DEPARTMENTS.map((option) => (
+            {departments.map((option) => (
               <DepartmentChip
-                key={option.value}
-                label={option.label}
-                active={department === option.value}
+                key={option}
+                label={enumLabel('department', option)}
+                active={department === option}
                 onPress={() => {
-                  setDepartment(option.value);
+                  setDepartment(option);
                   setEmployeeId(null);
                 }}
               />
@@ -272,13 +292,13 @@ function NewTargetForm() {
 
         <View style={styles.field}>
           <ThemedText type="smallBold" themeColor="textSecondary">
-            Employee
+            {t('targets:configForm.employee')}
           </ThemedText>
           <Pressable
             onPress={() => setPickerOpen(true)}
             disabled={!canViewEmployees || department === null}
             accessibilityRole="button"
-            accessibilityLabel="Select employee"
+            accessibilityLabel={t('targets:mobileForm.selectEmployeeA11y')}
                           style={[
               styles.select,
               {
@@ -295,8 +315,8 @@ function NewTargetForm() {
               {selectedEmployee
                 ? `${selectedEmployee.full_name} · ${selectedEmployee.employee_code}`
                 : department === null
-                  ? 'Choose a department first'
-                  : 'Select an employee'}
+                  ? t('targets:mobileForm.chooseDepartmentFirst')
+                  : t('targets:configForm.selectEmployee')}
             </ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
               ▾
@@ -304,8 +324,7 @@ function NewTargetForm() {
           </Pressable>
           {!canViewEmployees ? (
             <ThemedText type="small" style={styles.warning}>
-              Your account cannot list employees, so no employee can be chosen
-              here. Ask an administrator to grant employees.view_employee.
+              {t('targets:mobileForm.noEmployeeList')}
             </ThemedText>
           ) : employees.isError ? (
             <ThemedText type="small" style={styles.error}>
@@ -314,9 +333,10 @@ function NewTargetForm() {
           ) : null}
           {selectedEmployee && department !== null && !isMember ? (
             <ThemedText type="small" style={styles.warning}>
-              {selectedEmployee.full_name} is not a member of the{' '}
-              {departmentLabel} department. A target needs a department
-              membership.
+              {t('targets:mobileForm.notMemberLong', {
+                name: selectedEmployee.full_name,
+                department: departmentLabel,
+              })}
             </ThemedText>
           ) : null}
           {selectedEmployee && department !== null && !isMember && canManageMembers ? (
@@ -335,34 +355,35 @@ function NewTargetForm() {
       </Card>
 
       <Card style={styles.card}>
-        <ThemedText type="smallBold">Targets</ThemedText>
+        <ThemedText type="smallBold">
+          {t('targets:mobileForm.targetsTitle')}
+        </ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
-          Daily and weekly targets are configured independently; the weekly
-          target is never derived from the daily one.
+          {t('targets:mobileForm.targetsHint')}
         </ThemedText>
 
         <TextField
-          label="Daily target *"
+          label={t('targets:mobileForm.dailyTargetLabel')}
           value={dailyTarget}
           onChangeText={setDailyTarget}
           error={errors.daily_target}
-          hint="Completed orders expected on every calendar day."
+          hint={t('targets:configForm.dailyHint')}
           keyboardType="number-pad"
         />
         <TextField
-          label="Weekly target *"
+          label={t('targets:mobileForm.weeklyTargetLabel')}
           value={weeklyTarget}
           onChangeText={setWeeklyTarget}
           error={errors.weekly_target}
-          hint="Full Monday–Sunday target. Holidays never reduce it."
+          hint={t('targets:configForm.weeklyHint')}
           keyboardType="number-pad"
         />
         <TextArea
-          label="Notes"
+          label={t('targets:configForm.notes')}
           value={notes}
           onChangeText={setNotes}
           error={errors.notes}
-          placeholder="Optional note for administrators"
+          placeholder={t('targets:configForm.notesPlaceholder')}
           maxLength={500}
         />
       </Card>
@@ -376,7 +397,11 @@ function NewTargetForm() {
       ) : null}
 
       <Button
-        label={create.isPending ? 'Creating…' : 'Create target'}
+        label={
+          create.isPending
+            ? t('orders:createPage.mobile.creating')
+            : t('targets:mobileForm.createTarget')
+        }
         loading={create.isPending}
         disabled={create.isPending || !canViewEmployees}
         onPress={submit}
@@ -384,11 +409,13 @@ function NewTargetForm() {
 
       <OptionSheet
         visible={pickerOpen}
-        title="Employee"
+        title={t('targets:configForm.employee')}
         description={
           department === null
-            ? 'Select a department first.'
-            : `All active employees are listed. The target is set for the ${departmentLabel} department.`
+            ? t('targets:mobileForm.pickerDeptFirst')
+            : t('targets:mobileForm.pickerDescription', {
+                department: departmentLabel,
+              })
         }
         options={options}
         onSelect={(value) => {
@@ -398,9 +425,9 @@ function NewTargetForm() {
         onClose={() => setPickerOpen(false)}
         isLoading={employees.isPending}
         errorText={
-          employees.isError ? 'The employee list could not be loaded.' : null
+          employees.isError ? t('targets:mobileForm.loadEmployeesError') : null
         }
-        emptyLabel="No active employee exists."
+        emptyLabel={t('targets:mobileForm.emptyEmployees')}
         searchable
       />
     </ScrollView>

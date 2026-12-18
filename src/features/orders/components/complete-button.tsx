@@ -1,8 +1,11 @@
+import { useTranslation } from 'react-i18next';
 import { Alert, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { errorMessage } from '@/lib/api/errors';
 import type { DepartmentCode } from '@/lib/api/types';
+
+import { enumLabel } from '@/i18n/labels';
 
 import { useUpdateOrderStatus } from '../hooks';
 import type { Order } from '../types';
@@ -24,13 +27,14 @@ export function CompleteButton({
   department: DepartmentCode;
   style?: StyleProp<ViewStyle>;
 }) {
+  const { t } = useTranslation();
   const mutation = useUpdateOrderStatus(order.id);
   const status = departmentStatus(order, department);
 
   if (status === 'COMPLETED') {
     return (
       <Button
-        label="Completed"
+        label={enumLabel('production', 'COMPLETED')}
         variant="secondary"
         disabled
         style={style}
@@ -40,7 +44,11 @@ export function CompleteButton({
 
   return (
     <Button
-      label={mutation.isPending ? 'Saving…' : 'Complete'}
+      label={
+        mutation.isPending
+          ? t('orders:details.saving')
+          : t('production:complete')
+      }
       loading={mutation.isPending}
       disabled={mutation.isPending}
       style={style}
@@ -49,7 +57,10 @@ export function CompleteButton({
           { status: 'COMPLETED', department },
           {
             onError: (error) =>
-              Alert.alert('Could not update status', errorMessage(error)),
+              Alert.alert(
+                t('orders:details.mobile.couldNotUpdateStatus'),
+                errorMessage(error),
+              ),
           },
         )
       }

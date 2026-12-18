@@ -1,5 +1,6 @@
 import { router, type Href } from 'expo-router';
 import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   FlatList,
   Pressable,
@@ -29,8 +30,9 @@ import type {
   WorkScope,
 } from '@/features/orders/types';
 import { departmentStatus, myDepartments } from '@/features/orders/utils';
+import { enumLabel } from '@/i18n/labels';
 import { errorMessage } from '@/lib/api/errors';
-import { formatDate, formatNumber, humanize } from '@/lib/utils/format';
+import { formatDate, formatNumber } from '@/lib/utils/format';
 
 const PAGE_SIZE = 10;
 /** One permission-scoped fetch; the "mine" slice is derived from assignments. */
@@ -123,6 +125,7 @@ function AssignmentCard({
   onToggle: () => void;
   selectable: boolean;
 }) {
+  const { t } = useTranslation();
   const departments = myDepartments(order, userId);
 
   return (
@@ -132,16 +135,16 @@ function AssignmentCard({
           <SelectBox
             checked={selected}
             onPress={onToggle}
-            label={`Select order ${order.order_number}`}
+            label={t('production:selectOrder', { number: order.order_number })}
           />
           <ThemedText type="small" themeColor="textSecondary">
-            Include in bulk action
+            {t('production:includeInBulk')}
           </ThemedText>
         </View>
       ) : null}
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Open order ${order.order_number}`}
+        accessibilityLabel={t('production:openOrder', { number: order.order_number })}
         onPress={() => router.push(`/orders/${order.id}` as Href)}
         style={({ pressed }) => (pressed ? styles.pressed : undefined)}
       >
@@ -151,7 +154,7 @@ function AssignmentCard({
               {order.order_number}
             </ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
-              Updated {formatDate(order.updated_at)}
+              {t('production:updated', { date: formatDate(order.updated_at) })}
             </ThemedText>
           </View>
           <OverallStatusBadge status={order.overall_status} />
@@ -162,7 +165,7 @@ function AssignmentCard({
         <View key={department} style={styles.departmentRow}>
           <View style={styles.departmentInfo}>
             <ThemedText type="small" themeColor="textSecondary">
-              {humanize(department)}
+              {enumLabel('department', department)}
             </ThemedText>
             <ProductionStatusBadge status={departmentStatus(order, department)} />
           </View>
@@ -192,6 +195,7 @@ function MyWorkQueue({
   refreshing: boolean;
   onRefresh: () => void;
 }) {
+  const { t } = useTranslation();
   const { can } = useSession();
   const [scope, setScope] = useState<WorkScope>('active');
   const [page, setPage] = useState(1);
@@ -255,7 +259,7 @@ function MyWorkQueue({
 
   const departmentLabels = Array.from(
     new Set(mine.flatMap((order) => myDepartments(order, userId))),
-  ).map((department) => humanize(department));
+  ).map((department) => enumLabel('department', department));
 
   return (
     <>
@@ -279,27 +283,27 @@ function MyWorkQueue({
         <View style={styles.header}>
           <View style={styles.grid}>
             <View style={styles.gridItem}>
-              <KpiCard label="Assigned to you" value={formatNumber(mine.length)} />
+              <KpiCard label={t('production:kpi.assigned')} value={formatNumber(mine.length)} />
             </View>
             <View style={styles.gridItem}>
               <KpiCard
-                label="Awaiting action"
+                label={t('production:kpi.awaiting')}
                 value={formatNumber(pending)}
-                hint="Orders with a department still pending"
+                hint={t('production:kpi.awaitingHint')}
               />
             </View>
             <View style={styles.gridItemWide}>
               <KpiCard
-                label="Departments"
+                label={t('production:kpi.departments')}
                 value={departmentLabels.join(' · ') || '—'}
-                hint="Derived from your current order assignments"
+                hint={t('production:kpi.departmentsHint')}
               />
             </View>
           </View>
 
           <View style={styles.scopeRow}>
             <ScopeChip
-              label="Active"
+              label={t('production:scope.active')}
               active={scope === 'active'}
               onPress={() => {
                 setScope('active');
@@ -307,7 +311,7 @@ function MyWorkQueue({
               }}
             />
             <ScopeChip
-              label="All"
+              label={t('production:scope.all')}
               active={scope === 'all'}
               onPress={() => {
                 setScope('all');
@@ -321,17 +325,17 @@ function MyWorkQueue({
               <SelectBox
                 checked={allVisibleSelected}
                 onPress={toggleVisible}
-                label="Select all assignments on this page"
+                label={t('production:selectAllAssignments')}
               />
               <ThemedText type="small" themeColor="textSecondary" style={styles.selectionLabel}>
                 {selected.size > 0
-                  ? `${selected.size} selected`
-                  : 'Select all on this page'}
+                  ? t('common:actions.selectedCount', { count: formatNumber(selected.size) })
+                  : t('common:actions.selectAllOnPage')}
               </ThemedText>
               {selected.size < filtered.length ? (
                 <Pressable onPress={selectAllFiltered} accessibilityRole="button">
                   <ThemedText type="small" style={styles.refresh}>
-                    Select all {filtered.length}
+                    {t('production:selectAllCount', { count: formatNumber(filtered.length) })}
                   </ThemedText>
                 </Pressable>
               ) : null}
@@ -340,7 +344,7 @@ function MyWorkQueue({
                   onPress={() => setSelected(new Set())}
                   accessibilityRole="button"
                 >
-                  <ThemedText type="small" style={styles.refresh}>Clear</ThemedText>
+                  <ThemedText type="small" style={styles.refresh}>{t('common:actions.clear')}</ThemedText>
                 </Pressable>
               ) : null}
             </View>
@@ -350,7 +354,7 @@ function MyWorkQueue({
             <View style={styles.bulkRow}>
               {can('production.update_status') ? (
                 <Button
-                  label="Bulk update status"
+                  label={t('production:bulkUpdateStatus')}
                   variant="secondary"
                   onPress={() => setBulkMode('status')}
                   style={styles.bulkButton}
@@ -358,7 +362,7 @@ function MyWorkQueue({
               ) : null}
               {can('orders.assign_order') ? (
                 <Button
-                  label="Bulk assign"
+                  label={t('production:bulkAssign')}
                   variant="secondary"
                   onPress={() => setBulkMode('assign')}
                   style={styles.bulkButton}
@@ -372,12 +376,12 @@ function MyWorkQueue({
         <View style={styles.empty}>
           <StateView
             title={
-              scope === 'active' ? 'Nothing waiting for you' : 'No assignments'
+              scope === 'active' ? t('production:emptyActiveTitle') : t('production:emptyAllTitle')
             }
             description={
               scope === 'active'
-                ? 'All of your assigned department work is completed.'
-                : 'You have not been assigned to any order yet.'
+                ? t('production:emptyActiveDescription')
+                : t('production:emptyAllDescription')
             }
           />
         </View>
@@ -387,17 +391,17 @@ function MyWorkQueue({
           {filtered.length > 0 ? (
             <View style={styles.pagination}>
               <Button
-                label="Previous"
+                label={t('common:actions.previous')}
                 variant="secondary"
                 disabled={currentPage <= 1}
                 onPress={() => setPage(Math.max(1, currentPage - 1))}
                 style={styles.pageButton}
               />
               <ThemedText type="small" themeColor="textSecondary">
-                Page {currentPage} of {totalPages}
+                {t('common:states.pageOf', { page: formatNumber(currentPage), total: formatNumber(totalPages) })}
               </ThemedText>
               <Button
-                label="Next"
+                label={t('common:actions.next')}
                 variant="secondary"
                 disabled={currentPage >= totalPages}
                 onPress={() => setPage(currentPage + 1)}
@@ -409,9 +413,10 @@ function MyWorkQueue({
           {totalCount > orders.length ? (
             <View style={styles.alert}>
               <ThemedText type="small" style={styles.alertText}>
-                This view shows the {orders.length} most recently updated orders
-                among the {totalCount} you may access. Use the orders tab for the
-                complete, filterable history.
+                {t('production:truncatedNote', {
+                  shown: formatNumber(orders.length),
+                  total: formatNumber(totalCount),
+                })}
               </ThemedText>
             </View>
           ) : null}
@@ -438,6 +443,7 @@ function MyWorkQueue({
 }
 
 function MyWork() {
+  const { t } = useTranslation();
   const { user } = useSession();
   const [refreshing, setRefreshing] = useState(false);
 
@@ -461,32 +467,32 @@ function MyWork() {
   return (
     <View style={styles.screen}>
       <ScreenHeader
-        title="My work"
-        subtitle="Assigned to you"
+        title={t('production:title')}
+        subtitle={t('production:subtitle')}
         right={
           <Pressable
             onPress={() => void query.refetch()}
             disabled={query.isFetching}
             hitSlop={8}
             accessibilityRole="button"
-            accessibilityLabel="Refresh my work"
+            accessibilityLabel={t('production:refreshA11y')}
           >
             <ThemedText type="small" themeColor="text" style={styles.refresh}>
-              {query.isFetching ? 'Refreshing…' : 'Refresh'}
+              {query.isFetching ? t('common:actions.refreshing') : t('common:actions.refresh')}
             </ThemedText>
           </Pressable>
         }
       />
 
       {query.isPending ? (
-        <LoadingView label="Loading your work…" />
+        <LoadingView label={t('production:loading')} />
       ) : query.isError ? (
         <StateView
-          title="Could not load your assignments"
+          title={t('production:errorTitle')}
           description={errorMessage(query.error)}
         >
           <Button
-            label="Retry"
+            label={t('common:actions.retry')}
             variant="secondary"
             onPress={() => void query.refetch()}
             style={styles.retry}
@@ -494,8 +500,8 @@ function MyWork() {
         </StateView>
       ) : !user ? (
         <StateView
-          title="Your identity is unavailable"
-          description="Sign in again to load your assignments."
+          title={t('production:identityUnavailable')}
+          description={t('production:identityUnavailableDescription')}
         />
       ) : (
         <MyWorkQueue

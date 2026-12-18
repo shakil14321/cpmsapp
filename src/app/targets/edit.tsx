@@ -1,5 +1,6 @@
 import { router, Stack, useLocalSearchParams, type Href } from 'expo-router';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 
 import { describeApiError } from '@/components/feedback/api-error-state';
@@ -16,8 +17,9 @@ import {
   useUpdateTargetConfiguration,
 } from '@/features/targets/hooks';
 import type { TargetConfiguration } from '@/features/targets/types';
+import { enumLabel } from '@/i18n/labels';
 import { errorSummary } from '@/lib/api/errors';
-import { formatDate, formatNumber, humanize } from '@/lib/utils/format';
+import { formatDate, formatNumber } from '@/lib/utils/format';
 
 function Field({ label, value }: { label: string; value: string }) {
   return (
@@ -39,6 +41,7 @@ function Field({ label, value }: { label: string; value: string }) {
  * value it was generated with.
  */
 function EditForm({ configuration }: { configuration: TargetConfiguration }) {
+  const { t } = useTranslation();
   const update = useUpdateTargetConfiguration();
   const [dailyTarget, setDailyTarget] = useState(
     String(configuration.daily_target),
@@ -58,13 +61,13 @@ function EditForm({ configuration }: { configuration: TargetConfiguration }) {
     const next: Record<string, string> = {};
     const daily = Number(dailyTarget);
     if (!Number.isInteger(daily) || daily < 1) {
-      next.daily_target = 'Enter a whole number of at least 1.';
+      next.daily_target = t('validation:atLeast1');
     }
     const weekly = Number(weeklyTarget);
     if (!Number.isInteger(weekly) || weekly < 1) {
-      next.weekly_target = 'Enter a whole number of at least 1.';
+      next.weekly_target = t('validation:atLeast1');
     }
-    if (notes.trim().length > 500) next.notes = 'At most 500 characters.';
+    if (notes.trim().length > 500) next.notes = t('validation:max500');
 
     setErrors(next);
     if (Object.keys(next).length > 0) return;
@@ -81,11 +84,11 @@ function EditForm({ configuration }: { configuration: TargetConfiguration }) {
       {
         onSuccess: () => {
           Alert.alert(
-            'Target updated',
-            'The new daily value starts tomorrow and the new weekly value next Monday. The current period keeps its value.',
+            t('targets:mobileForm.updatedTitle'),
+            t('targets:mobileForm.updatedBody'),
             [
               {
-                text: 'OK',
+                text: t('common:actions.ok'),
                 onPress: () =>
                   router.canGoBack()
                     ? router.back()
@@ -105,78 +108,101 @@ function EditForm({ configuration }: { configuration: TargetConfiguration }) {
       keyboardShouldPersistTaps="handled"
     >
       <Card style={styles.card}>
-        <ThemedText type="smallBold">Target</ThemedText>
+        <ThemedText type="smallBold">
+          {t('targets:mobileForm.targetsTitle')}
+        </ThemedText>
         <Field
-          label="Employee"
+          label={t('targets:configForm.employee')}
           value={`${configuration.employee.full_name} · ${configuration.employee.employee_code}`}
         />
-        <Field label="Department" value={humanize(configuration.department)} />
-        <Field label="Status" value={humanize(configuration.status)} />
+        <Field
+          label={t('targets:configForm.department')}
+          value={enumLabel('department', configuration.department)}
+        />
+        <Field
+          label={t('common:labels.status')}
+          value={enumLabel('target', configuration.status)}
+        />
         {!configuration.daily_started ? (
           <Field
-            label="Daily starts"
-            value={`${formatNumber(configuration.daily_target)} on ${formatDate(configuration.daily_periods_from)}`}
+            label={t('targets:mobileForm.dailyStartsLabel')}
+            value={t('targets:mobileForm.startsValue', {
+              value: formatNumber(configuration.daily_target),
+              date: formatDate(configuration.daily_periods_from),
+            })}
           />
         ) : null}
         {!configuration.weekly_started ? (
           <Field
-            label="Weekly starts"
-            value={`${formatNumber(configuration.weekly_target)} on ${formatDate(configuration.weekly_periods_from)}`}
+            label={t('targets:mobileForm.weeklyStartsLabel')}
+            value={t('targets:mobileForm.startsValue', {
+              value: formatNumber(configuration.weekly_target),
+              date: formatDate(configuration.weekly_periods_from),
+            })}
           />
         ) : null}
         {configuration.next_daily_effective ? (
           <Field
-            label="Next daily change"
-            value={`${formatNumber(configuration.pending_daily_target ?? configuration.daily_target)} on ${formatDate(configuration.next_daily_effective)}`}
+            label={t('targets:mobileForm.nextDailyChange')}
+            value={t('targets:mobileForm.startsValue', {
+              value: formatNumber(
+                configuration.pending_daily_target ?? configuration.daily_target,
+              ),
+              date: formatDate(configuration.next_daily_effective),
+            })}
           />
         ) : null}
         {configuration.next_weekly_effective ? (
           <Field
-            label="Next weekly change"
-            value={`${formatNumber(configuration.pending_weekly_target ?? configuration.weekly_target)} on ${formatDate(configuration.next_weekly_effective)}`}
+            label={t('targets:mobileForm.nextWeeklyChange')}
+            value={t('targets:mobileForm.startsValue', {
+              value: formatNumber(
+                configuration.pending_weekly_target ?? configuration.weekly_target,
+              ),
+              date: formatDate(configuration.next_weekly_effective),
+            })}
           />
         ) : null}
       </Card>
 
       <Card style={styles.card}>
-        <ThemedText type="smallBold">How a change applies</ThemedText>
+        <ThemedText type="smallBold">
+          {t('targets:mobileForm.howChangeTitle')}
+        </ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
-          A new daily value starts tomorrow and a new weekly value next Monday,
-          so a weekly change made on a Monday starts the following Monday. A
-          period that already runs is never rewritten.
+          {t('targets:mobileForm.howChangeBody')}
         </ThemedText>
 
         {isDeactivated ? (
           <ThemedText type="small" style={styles.warning}>
-            This configuration is deactivated. Create a new target instead of
-            editing this one.
+            {t('targets:mobileForm.deactivated')}
           </ThemedText>
         ) : null}
 
         <TextField
-          label="Daily target *"
+          label={t('targets:mobileForm.dailyTargetLabel')}
           value={dailyTarget}
           onChangeText={setDailyTarget}
           error={errors.daily_target}
-          hint="Completed orders expected on every calendar day."
+          hint={t('targets:configForm.dailyHint')}
           keyboardType="number-pad"
           editable={!isDeactivated}
         />
         <TextField
-          label="Weekly target *"
+          label={t('targets:mobileForm.weeklyTargetLabel')}
           value={weeklyTarget}
           onChangeText={setWeeklyTarget}
           error={errors.weekly_target}
-          hint="Full Monday–Sunday target. Holidays never reduce it."
+          hint={t('targets:configForm.weeklyHint')}
           keyboardType="number-pad"
           editable={!isDeactivated}
         />
         <TextArea
-          label="Notes"
+          label={t('targets:configForm.notes')}
           value={notes}
           onChangeText={setNotes}
           error={errors.notes}
-          placeholder="Optional note for administrators"
+          placeholder={t('targets:configForm.notesPlaceholder')}
           maxLength={500}
           editable={!isDeactivated}
         />
@@ -191,7 +217,11 @@ function EditForm({ configuration }: { configuration: TargetConfiguration }) {
       ) : null}
 
       <Button
-        label={update.isPending ? 'Saving…' : 'Save target'}
+        label={
+          update.isPending
+            ? t('orders:details.saving')
+            : t('targets:mobileForm.saveTarget')
+        }
         loading={update.isPending}
         disabled={update.isPending || isDeactivated}
         onPress={submit}
@@ -201,13 +231,14 @@ function EditForm({ configuration }: { configuration: TargetConfiguration }) {
 }
 
 function EditScreen() {
+  const { t } = useTranslation();
   const { configurationId } = useLocalSearchParams<{
     configurationId?: string;
   }>();
   const query = useTargetConfiguration(configurationId);
 
   if (query.isPending) {
-    return <LoadingView label="Loading target…" />;
+    return <LoadingView label={t('targets:details.loading')} />;
   }
 
   if (query.isError) {
@@ -216,14 +247,14 @@ function EditScreen() {
       <StateView title={title} description={description}>
         {retryable ? (
           <Button
-            label="Retry"
+            label={t('common:actions.retry')}
             variant="secondary"
             onPress={() => void query.refetch()}
             style={styles.action}
           />
         ) : null}
         <Button
-          label="Back to targets"
+          label={t('targets:details.backToTargets')}
           variant="ghost"
           onPress={() => router.replace('/targets' as Href)}
           style={styles.action}
@@ -236,9 +267,12 @@ function EditScreen() {
 }
 
 export default function EditTargetScreen() {
+  const { t } = useTranslation();
   return (
     <>
-      <Stack.Screen options={{ title: 'Edit target' }} />
+      <Stack.Screen
+        options={{ title: t('navigation:screenTitles.editTarget') }}
+      />
       <RequirePermission permissions={['targets.manage_targets']}>
         <EditScreen />
       </RequirePermission>

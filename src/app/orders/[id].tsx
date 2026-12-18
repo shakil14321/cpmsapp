@@ -1,6 +1,7 @@
 import * as ImagePicker from 'expo-image-picker';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   Alert,
   Pressable,
@@ -38,10 +39,11 @@ import { ORDER_NUMBER_MAX_LENGTH, ORDER_NUMBER_PATTERN } from '@/features/orders
 import { toUploadFile } from '@/features/orders/upload';
 import type { Order, OrderImage, UploadFile } from '@/features/orders/types';
 import { departmentStatus, myDepartments } from '@/features/orders/utils';
+import { enumLabel } from '@/i18n/labels';
 import { useTheme } from '@/hooks/use-theme';
 import { errorMessage, errorSummary } from '@/lib/api/errors';
 import type { DepartmentCode } from '@/lib/api/types';
-import { formatDate, humanize } from '@/lib/utils/format';
+import { formatDate, formatNumber } from '@/lib/utils/format';
 
 function PersonLine({
   label,
@@ -60,6 +62,7 @@ function PersonLine({
   onAssign: () => void;
   onStatus: () => void;
 }) {
+  const { t } = useTranslation();
   return (
     <View style={styles.departmentRow}>
       <View style={styles.departmentInfo}>
@@ -67,7 +70,7 @@ function PersonLine({
           {label}
         </ThemedText>
         <ThemedText type="smallBold" numberOfLines={1}>
-          {person ? person.full_name : 'Unassigned'}
+          {person ? person.full_name : t('orders:details.unassigned')}
         </ThemedText>
         {person ? (
           <ThemedText type="small" themeColor="textSecondary">
@@ -79,13 +82,15 @@ function PersonLine({
       <View style={styles.departmentActions}>
         {canAssign ? (
           <Button
-            label={person ? 'Reassign' : 'Assign'}
+            label={
+              person ? t('orders:details.reassign') : t('orders:details.assign')
+            }
             variant="secondary"
             onPress={onAssign}
           />
         ) : null}
         {canAct && person ? (
-          <Button label="Update status" onPress={onStatus} />
+          <Button label={t('orders:details.updateStatus')} onPress={onStatus} />
         ) : null}
       </View>
     </View>
@@ -107,6 +112,7 @@ function ImageTile({
   onReplace: () => void;
   onDelete: () => void;
 }) {
+  const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
 
   const save = async (kind: 'original' | 'generated') => {
@@ -118,11 +124,14 @@ function ImageTile({
       const local = await downloadAuthenticatedMedia(url, filename);
       await Share.share({
         url: local,
-        message: `Downloaded ${filename}`,
+        message: t('orders:details.mobile.downloadedFile', { filename }),
         title: filename,
       });
     } catch (error) {
-      Alert.alert('Could not save image', errorMessage(error));
+      Alert.alert(
+        t('orders:details.mobile.couldNotSaveImage'),
+        errorMessage(error),
+      );
     } finally {
       setBusy(false);
     }
@@ -131,7 +140,7 @@ function ImageTile({
   return (
     <View style={styles.imageCard}>
       <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-        Image {image.position + 1}
+        {t('orders:details.imageLabel', { index: image.position + 1 })}
         {image.original_filename ? ` · ${image.original_filename}` : ''}
       </ThemedText>
       <View style={styles.imagePair}>
@@ -141,13 +150,20 @@ function ImageTile({
             version={image.updated_at}
             style={styles.imageThumbWide}
             contentFit="contain"
-            accessibilityLabel={`Original image ${image.position + 1} for ${orderNumber}`}
+            accessibilityLabel={t('orders:details.originalAlt', {
+              index: image.position + 1,
+              number: orderNumber,
+            })}
           />
           <ThemedText type="small" themeColor="textSecondary">
-            Original
+            {t('orders:details.original')}
           </ThemedText>
           <Button
-            label={busy ? 'Saving…' : 'Save'}
+            label={
+              busy
+                ? t('orders:details.mobile.savingImage')
+                : t('common:actions.save')
+            }
             variant="ghost"
             disabled={!image.original_image || busy}
             onPress={() => void save('original')}
@@ -159,13 +175,20 @@ function ImageTile({
             version={image.updated_at}
             style={styles.imageThumbWide}
             contentFit="contain"
-            accessibilityLabel={`Generated image ${image.position + 1} for ${orderNumber}`}
+            accessibilityLabel={t('orders:details.generatedAlt', {
+              index: image.position + 1,
+              number: orderNumber,
+            })}
           />
           <ThemedText type="small" themeColor="textSecondary">
-            Generated
+            {t('orders:details.generated')}
           </ThemedText>
           <Button
-            label={busy ? 'Saving…' : 'Save'}
+            label={
+              busy
+                ? t('orders:details.mobile.savingImage')
+                : t('common:actions.save')
+            }
             variant="ghost"
             disabled={!image.generated_image || busy}
             onPress={() => void save('generated')}
@@ -174,9 +197,17 @@ function ImageTile({
       </View>
       {canEdit ? (
         <View style={styles.imageActions}>
-          <Button label="Replace" variant="secondary" onPress={onReplace} />
+          <Button
+            label={t('orders:details.mobile.replace')}
+            variant="secondary"
+            onPress={onReplace}
+          />
           {canDelete ? (
-            <Button label="Delete" variant="danger" onPress={onDelete} />
+            <Button
+              label={t('common:actions.delete')}
+              variant="danger"
+              onPress={onDelete}
+            />
           ) : null}
         </View>
       ) : null}
@@ -185,6 +216,7 @@ function ImageTile({
 }
 
 function OrderDetails({ order }: { order: Order }) {
+  const { t } = useTranslation();
   const { user, can, hasScope } = useSession();
   const addImages = useAddOrderImages(order.id);
   const replaceImage = useReplaceOrderImage(order.id);
@@ -226,7 +258,10 @@ function OrderDetails({ order }: { order: Order }) {
   const pickImages = async (mode: 'add' | 'replace', imageId?: string) => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
-      Alert.alert('Permission required', 'Allow photo access to manage order images.');
+      Alert.alert(
+        t('orders:details.mobile.permissionTitle'),
+        t('orders:details.mobile.permissionBody'),
+      );
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -242,8 +277,16 @@ function OrderDetails({ order }: { order: Order }) {
       replaceImage.mutate(
         { imageId, file: files[0]! },
         {
-          onSuccess: () => Alert.alert('Image replaced', 'Its card was regenerated.'),
-          onError: (error) => Alert.alert('Could not replace image', errorSummary(error)),
+          onSuccess: () =>
+            Alert.alert(
+              t('orders:details.mobile.imageReplacedTitle'),
+              t('orders:details.mobile.imageReplacedBody'),
+            ),
+          onError: (error) =>
+            Alert.alert(
+              t('orders:details.mobile.couldNotReplaceImage'),
+              errorSummary(error),
+            ),
         },
       );
       return;
@@ -252,26 +295,41 @@ function OrderDetails({ order }: { order: Order }) {
     addImages.mutate(files, {
       onSuccess: () =>
         Alert.alert(
-          'Images added',
-          `${files.length} image${files.length === 1 ? '' : 's'} added to this order.`,
+          t('orders:details.mobile.imagesAddedTitle'),
+          t('orders:details.mobile.imagesAddedBody', {
+            count: files.length,
+            formatted: formatNumber(files.length),
+          }),
         ),
-      onError: (error) => Alert.alert('Could not add images', errorSummary(error)),
+      onError: (error) =>
+        Alert.alert(
+          t('orders:details.mobile.couldNotAddImages'),
+          errorSummary(error),
+        ),
     });
   };
 
   const confirmDelete = (image: OrderImage) => {
     Alert.alert(
-      'Delete this image?',
-      'The generated card and its original are removed from this order. The last remaining image cannot be deleted.',
+      t('orders:details.mobile.deleteImageTitle'),
+      t('orders:details.mobile.deleteImageBody'),
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: t('common:actions.cancel'), style: 'cancel' },
         {
-          text: 'Delete',
+          text: t('common:actions.delete'),
           style: 'destructive',
           onPress: () =>
             deleteImage.mutate(image.id, {
-              onSuccess: () => Alert.alert('Image deleted', 'The order was updated.'),
-              onError: (error) => Alert.alert('Could not delete image', errorSummary(error)),
+              onSuccess: () =>
+                Alert.alert(
+                  t('orders:details.mobile.imageDeletedTitle'),
+                  t('orders:details.mobile.imageDeletedBody'),
+                ),
+              onError: (error) =>
+                Alert.alert(
+                  t('orders:details.mobile.couldNotDeleteImage'),
+                  errorSummary(error),
+                ),
             }),
         },
       ],
@@ -287,7 +345,9 @@ function OrderDetails({ order }: { order: Order }) {
         version={order.updated_at}
         style={styles.hero}
         contentFit="contain"
-        accessibilityLabel={`Order card for ${order.order_number}`}
+        accessibilityLabel={t('orders:orderCardA11y', {
+          number: order.order_number,
+        })}
       />
 
       <Card style={styles.card}>
@@ -298,12 +358,16 @@ function OrderDetails({ order }: { order: Order }) {
           <OverallStatusBadge status={order.overall_status} />
         </View>
         <ThemedText type="small" themeColor="textSecondary">
-          {order.image_count} image{order.image_count === 1 ? '' : 's'} · created{' '}
-          {formatDate(order.created_at)} by {order.created_by?.full_name ?? '—'}
+          {t('orders:details.mobile.summary', {
+            count: order.image_count,
+            formatted: formatNumber(order.image_count),
+            date: formatDate(order.created_at),
+            name: order.created_by?.full_name ?? '—',
+          })}
         </ThemedText>
         {canEdit ? (
           <Button
-            label="Edit order number / first image"
+            label={t('orders:details.mobile.editOrderButton')}
             variant="secondary"
             onPress={() => setEditOpen(true)}
           />
@@ -312,18 +376,21 @@ function OrderDetails({ order }: { order: Order }) {
 
       <Card style={styles.card}>
         <View style={styles.sectionHeader}>
-          <ThemedText type="smallBold">Order images</ThemedText>
+          <ThemedText type="smallBold">{t('orders:details.imagesTitle')}</ThemedText>
           {canEdit ? (
-            <Button label="Add images" variant="secondary" onPress={() => void pickImages('add')} />
+            <Button
+              label={t('orders:details.addImages')}
+              variant="secondary"
+              onPress={() => void pickImages('add')}
+            />
           ) : null}
         </View>
         <ThemedText type="small" themeColor="textSecondary">
-          Served through permission-checked endpoints. Each generated card is
-          downloadable on its own.
+          {t('orders:details.mobile.imagesDescription')}
         </ThemedText>
         {images.length === 0 ? (
           <ThemedText type="small" themeColor="textSecondary">
-            This order has no images.
+            {t('orders:details.noImages')}
           </ThemedText>
         ) : (
           images.map((image) => (
@@ -341,13 +408,12 @@ function OrderDetails({ order }: { order: Order }) {
       </Card>
 
       <Card style={styles.card}>
-        <ThemedText type="smallBold">Assignments & department status</ThemedText>
+        <ThemedText type="smallBold">{t('orders:details.assignmentsTitle')}</ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
-          Each department advances independently; the overall status is derived
-          from both. Reassignment keeps the department status and credit.
+          {t('orders:details.mobile.assignmentsDescriptionMobile')}
         </ThemedText>
         <PersonLine
-          label="Cutting Man"
+          label={t('orders:details.cuttingMan')}
           person={order.cutting_man}
           status={departmentStatus(order, 'CUTTING')}
           canAssign={canAssign}
@@ -356,7 +422,7 @@ function OrderDetails({ order }: { order: Order }) {
           onStatus={() => setStatusDept('CUTTING')}
         />
         <PersonLine
-          label="Operator"
+          label={t('orders:details.operator')}
           person={order.operator}
           status={departmentStatus(order, 'OPERATOR')}
           canAssign={canAssign}
@@ -366,38 +432,52 @@ function OrderDetails({ order }: { order: Order }) {
         />
         {!canAssign && assigned.length === 0 ? (
           <ThemedText type="small" themeColor="textSecondary">
-            You have read-only access to this order. Status changes and
-            reassignment are restricted to the assigned employee and
-            administrators.
+            {t('orders:details.readOnly')}
           </ThemedText>
         ) : null}
       </Card>
 
       <Card style={styles.card}>
-        <ThemedText type="smallBold">Activity</ThemedText>
+        <ThemedText type="smallBold">{t('orders:details.mobile.activity')}</ThemedText>
         <OrderActivity orderId={order.id} />
       </Card>
 
       <Card style={styles.card}>
-        <ThemedText type="smallBold">Details</ThemedText>
+        <ThemedText type="smallBold">
+          {t('orders:details.mobile.detailsSection')}
+        </ThemedText>
         <View style={styles.metaRow}>
-          <ThemedText type="small" themeColor="textSecondary">Created</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {t('orders:details.mobile.createdLabel')}
+          </ThemedText>
           <ThemedText type="smallBold">{formatDate(order.created_at)}</ThemedText>
         </View>
         <View style={styles.metaRow}>
-          <ThemedText type="small" themeColor="textSecondary">Last updated</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {t('orders:details.mobile.lastUpdated')}
+          </ThemedText>
           <ThemedText type="smallBold">{formatDate(order.updated_at)}</ThemedText>
         </View>
         <View style={styles.metaRow}>
-          <ThemedText type="small" themeColor="textSecondary">Cutting status</ThemedText>
-          <ThemedText type="smallBold">{humanize(order.cutting_status)}</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {t('orders:details.mobile.cuttingStatusLabel')}
+          </ThemedText>
+          <ThemedText type="smallBold">
+            {enumLabel('production', order.cutting_status)}
+          </ThemedText>
         </View>
         <View style={styles.metaRow}>
-          <ThemedText type="small" themeColor="textSecondary">Operator status</ThemedText>
-          <ThemedText type="smallBold">{humanize(order.operator_status)}</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {t('orders:details.mobile.operatorStatusLabel')}
+          </ThemedText>
+          <ThemedText type="smallBold">
+            {enumLabel('production', order.operator_status)}
+          </ThemedText>
         </View>
         <View style={styles.metaRow}>
-          <ThemedText type="small" themeColor="textSecondary">Task</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary">
+            {t('orders:details.mobile.taskLabel')}
+          </ThemedText>
           <ThemedText type="smallBold" numberOfLines={1} style={styles.metaValue}>
             {order.task ?? '—'}
           </ThemedText>
@@ -447,6 +527,7 @@ type EditOrderSheetProps = {
  * without a state-resetting effect; closing remounts it clean.
  */
 function EditOrderSheet({ visible, order, onClose }: EditOrderSheetProps) {
+  const { t } = useTranslation();
   const theme = useTheme();
   const update = useUpdateOrder(order.id);
   const [number, setNumber] = useState(order.order_number);
@@ -457,7 +538,7 @@ function EditOrderSheet({ visible, order, onClose }: EditOrderSheetProps) {
     setEditError(null);
     const trimmed = number.trim();
     if (!trimmed) {
-      setEditError('Order number is required.');
+      setEditError(t('validation:orderNumberRequired'));
       return;
     }
     if (
@@ -465,7 +546,7 @@ function EditOrderSheet({ visible, order, onClose }: EditOrderSheetProps) {
       !ORDER_NUMBER_PATTERN.test(trimmed)
     ) {
       setEditError(
-        'Use letters, digits, spaces, hyphens or underscores, starting with a letter or digit (max 64 characters).',
+        `${t('validation:orderNumberPattern')} ${t('orders:details.orderNumberMax')}`,
       );
       return;
     }
@@ -478,10 +559,10 @@ function EditOrderSheet({ visible, order, onClose }: EditOrderSheetProps) {
         onSuccess: () => {
           onClose();
           Alert.alert(
-            'Order updated',
+            t('orders:details.mobile.orderUpdatedTitle'),
             replacement
-              ? 'The first image was replaced and its card regenerated.'
-              : 'The order number was updated and every generated card regenerated.',
+              ? t('orders:details.mobile.firstImageReplacedBody')
+              : t('orders:details.mobile.orderNumberUpdatedBody'),
           );
         },
         onError: (error) => setEditError(errorSummary(error)),
@@ -504,8 +585,8 @@ function EditOrderSheet({ visible, order, onClose }: EditOrderSheetProps) {
   return (
     <ModalSheet
       visible={visible}
-      title="Edit order"
-      description="Replacing the first image regenerates its card. Statuses are never edited here."
+      title={t('orders:details.editTitle')}
+      description={t('orders:details.mobile.editDescriptionMobile')}
       onClose={onClose}
       footer={
         <>
@@ -515,7 +596,11 @@ function EditOrderSheet({ visible, order, onClose }: EditOrderSheetProps) {
             </ThemedText>
           ) : null}
           <Button
-            label={update.isPending ? 'Saving…' : 'Save changes'}
+            label={
+              update.isPending
+                ? t('orders:details.saving')
+                : t('orders:details.saveChanges')
+            }
             loading={update.isPending}
             onPress={saveEdit}
           />
@@ -523,27 +608,32 @@ function EditOrderSheet({ visible, order, onClose }: EditOrderSheetProps) {
       }
     >
       <TextField
-        label="Order number"
+        label={t('orders:createPage.orderNumber')}
         value={number}
         onChangeText={setNumber}
         autoCapitalize="characters"
         autoCorrect={false}
       />
       <Button
-        label={replacement ? `Selected: ${replacement.name}` : 'Choose replacement first image'}
+        label={
+          replacement
+            ? t('orders:details.mobile.selectedReplacement', {
+                name: replacement.name,
+              })
+            : t('orders:details.mobile.chooseReplacement')
+        }
         variant="secondary"
         onPress={() => void chooseReplacement()}
       />
       {replacement ? (
         <Pressable onPress={() => setReplacement(null)} accessibilityRole="button">
           <ThemedText type="small" style={[styles.error, { color: theme.textSecondary }]}>
-            Remove selected replacement
+            {t('orders:details.mobile.removeReplacement')}
           </ThemedText>
         </Pressable>
       ) : null}
       <ThemedText type="small" themeColor="textSecondary">
-        Changing the number regenerates every card. Adding images extends this
-        same order and never creates another one.
+        {t('orders:details.mobile.editNumberNote')}
       </ThemedText>
     </ModalSheet>
   );
@@ -556,6 +646,7 @@ function EditOrderSheet({ visible, order, onClose }: EditOrderSheetProps) {
  * caller's scope: an order outside it answers 404, rendered as a not-found state.
  */
 export default function OrderDetailsScreen() {
+  const { t } = useTranslation();
   const params = useLocalSearchParams();
   const rawId = params.id;
   const orderId = Array.isArray(rawId) ? rawId[0] : rawId;
@@ -564,8 +655,8 @@ export default function OrderDetailsScreen() {
   if (query.isPending) {
     return (
       <>
-        <Stack.Screen options={{ title: 'Order' }} />
-        <LoadingView label="Loading order…" />
+        <Stack.Screen options={{ title: t('navigation:screenTitles.order') }} />
+        <LoadingView label={t('orders:details.loading')} />
       </>
     );
   }
@@ -573,17 +664,17 @@ export default function OrderDetailsScreen() {
   if (query.isError || !query.data) {
     return (
       <>
-        <Stack.Screen options={{ title: 'Order' }} />
+        <Stack.Screen options={{ title: t('navigation:screenTitles.order') }} />
         <StateView
-          title="Could not load this order"
+          title={t('orders:details.loadError')}
           description={
             query.isError
               ? errorMessage(query.error)
-              : 'The order no longer exists or is outside your access scope.'
+              : t('orders:details.mobile.notFoundDescription')
           }
         >
           <Button
-            label="Retry"
+            label={t('common:actions.retry')}
             variant="secondary"
             onPress={() => void query.refetch()}
             style={styles.retry}

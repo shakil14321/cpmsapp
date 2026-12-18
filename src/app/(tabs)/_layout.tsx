@@ -1,4 +1,5 @@
 import { Tabs } from 'expo-router/js-tabs';
+import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 
 import { LoadingView, StateView } from '@/components/feedback/screen-states';
@@ -28,24 +29,25 @@ export default function TabsLayout() {
 }
 
 function TabsShell() {
+  const { t } = useTranslation();
   const { access, accessDenied, accessError, refreshAccess } = useSession();
   const theme = useTheme();
 
   // Snapshot still loading: render nothing rather than a bar whose tabs would
   // appear a moment later.
   if (access === null && !accessDenied && !accessError) {
-    return <LoadingView label="Loading permissions…" />;
+    return <LoadingView label={t('common:states.loadingPermissions')} />;
   }
 
   // Non-403 failure (offline, 5xx): offer a retry instead of an endless spinner.
   if (accessError) {
     return (
       <StateView
-        title="Couldn't load your permissions"
-        description="Your permissions could not be fetched. Check your connection and try again."
+        title={t('common:errors.couldNotLoadPermissions')}
+        description={t('common:errors.couldNotLoadPermissionsDescription')}
       >
         <Button
-          label="Retry"
+          label={t('common:actions.retry')}
           variant="secondary"
           onPress={() => void refreshAccess()}
           style={styles.retry}
@@ -67,7 +69,7 @@ function TabsShell() {
           <Tabs.Screen
             key={tab.name}
             name={tab.name}
-            options={{ title: tab.label }}
+            options={{ title: t(tab.labelKey) }}
           />
         ))}
       </Tabs>

@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { LoadingView, StateView } from '@/components/feedback/screen-states';
@@ -11,10 +12,12 @@ import { Card } from '@/components/ui/card';
 import { Spacing } from '@/constants/theme';
 import { useHolidays, useTargetSettings } from '@/features/targets/hooks';
 import { useTheme } from '@/hooks/use-theme';
+import { enumLabel } from '@/i18n/labels';
 import { errorMessage } from '@/lib/api/errors';
-import { formatDate, humanize } from '@/lib/utils/format';
+import { formatDate } from '@/lib/utils/format';
 
 function HolidayCalendar() {
+  const { t } = useTranslation();
   const theme = useTheme();
   const currentYear = new Date().getFullYear();
   const [year, setYear] = useState(currentYear);
@@ -26,11 +29,11 @@ function HolidayCalendar() {
   return (
     <ScrollView contentContainerStyle={styles.content}>
       <Card style={styles.card}>
-        <ThemedText type="smallBold">Weekly off-day</ThemedText>
+        <ThemedText type="smallBold">{t('targets:holidays.weeklyOffDay')}</ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
           {settings.data
-            ? `${settings.data.weekly_off_day_name} — excluded from every weekly target`
-            : 'Loading…'}
+            ? t('targets:holidays.weeklyOffDayNote', { day: settings.data.weekly_off_day_name })
+            : t('common:actions.loading')}
         </ThemedText>
       </Card>
 
@@ -41,7 +44,7 @@ function HolidayCalendar() {
           size="sm"
           onPress={() => setYear((value) => value - 1)}
         />
-        <ThemedText type="smallBold">{year} holidays</ThemedText>
+        <ThemedText type="smallBold">{t('targets:holidays.yearTitle', { year })}</ThemedText>
         <Button
           label={String(year + 1)}
           variant="secondary"
@@ -51,14 +54,14 @@ function HolidayCalendar() {
       </View>
 
       {query.isPending ? (
-        <LoadingView label="Loading holidays…" />
+        <LoadingView label={t('targets:holidays.loading')} />
       ) : query.isError ? (
         <StateView
-          title="Could not load the holiday calendar"
+          title={t('targets:holidays.errorTitle')}
           description={errorMessage(query.error)}
         >
           <Button
-            label="Retry"
+            label={t('common:actions.retry')}
             variant="secondary"
             onPress={() => void query.refetch()}
             style={styles.action}
@@ -66,8 +69,8 @@ function HolidayCalendar() {
         </StateView>
       ) : holidays.length === 0 ? (
         <StateView
-          title="No holidays for this year"
-          description="Holidays added by an administrator will appear here."
+          title={t('targets:holidays.emptyTitle')}
+          description={t('targets:holidays.emptyDescription')}
         />
       ) : (
         holidays.map((holiday) => (
@@ -76,7 +79,7 @@ function HolidayCalendar() {
               <View style={styles.rowText}>
                 <ThemedText type="smallBold">{holiday.name}</ThemedText>
                 <ThemedText type="small" themeColor="textSecondary">
-                  {formatDate(holiday.date)} · {humanize(holiday.holiday_type)}
+                  {formatDate(holiday.date)} · {enumLabel('holidayType', holiday.holiday_type)}
                 </ThemedText>
                 {holiday.description ? (
                   <ThemedText type="small" themeColor="textSecondary">
@@ -85,7 +88,7 @@ function HolidayCalendar() {
                 ) : null}
               </View>
               <Badge
-                label={holiday.is_cancelled ? 'Cancelled' : 'Active'}
+                label={holiday.is_cancelled ? t('targets:holidays.cancelled') : t('targets:holidays.active')}
                 tone={holiday.is_cancelled ? 'neutral' : 'success'}
               />
             </View>
@@ -98,8 +101,7 @@ function HolidayCalendar() {
         themeColor="textSecondary"
         style={[styles.note, { color: theme.colors.textTertiary }]}
       >
-        A holiday is recorded on the shared calendar and is never deleted. It
-        does not reduce a recurring daily or weekly target.
+        {t('targets:holidays.note')}
       </ThemedText>
     </ScrollView>
   );
@@ -107,9 +109,10 @@ function HolidayCalendar() {
 
 /** Read-only holiday calendar for every account holding the view permission. */
 export default function HolidaysScreen() {
+  const { t } = useTranslation();
   return (
     <>
-      <Stack.Screen options={{ title: 'Holiday calendar' }} />
+      <Stack.Screen options={{ title: t('targets:holidays.title') }} />
       <RequirePermission permissions={['holidays.view_holidays']}>
         <HolidayCalendar />
       </RequirePermission>

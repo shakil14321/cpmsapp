@@ -2,6 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, Redirect, router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -24,6 +25,7 @@ import { useUiStore } from '@/store/use-ui-store';
 import { Space, Typography } from '@/theme';
 
 export default function LoginScreen() {
+  const { t } = useTranslation();
   const { status, login } = useSession();
   const theme = useTheme();
   const sessionExpired = useUiStore((state) => state.sessionExpired);
@@ -86,10 +88,10 @@ export default function LoginScreen() {
         <ThemedView style={styles.card}>
           <View>
             <ThemedText type="subtitle" style={styles.title}>
-              Sign in
+              {t('authentication:login.title')}
             </ThemedText>
             <ThemedText themeColor="textSecondary" type="small">
-              Use your POMS email address or username.
+              {t('authentication:login.descriptionMobile')}
             </ThemedText>
           </View>
 
@@ -107,7 +109,7 @@ export default function LoginScreen() {
               <ThemedText
                 style={[Typography.caption, { color: theme.colors.tone.warning.fg }]}
               >
-                Your session expired. Sign in again to continue.
+                {t('authentication:login.sessionExpired')}
               </ThemedText>
             </View>
           ) : null}
@@ -115,7 +117,7 @@ export default function LoginScreen() {
           <FormError
             message={
               locked
-                ? `Too many attempts. Try again in ${retryIn}s.`
+                ? t('authentication:login.locked', { seconds: retryIn })
                 : serverError
             }
           />
@@ -126,7 +128,7 @@ export default function LoginScreen() {
               name="identifier"
               render={({ field: { onChange, onBlur, value }, fieldState }) => (
                 <TextField
-                  label="Email or username"
+                  label={t('authentication:login.identifier')}
                   value={value}
                   onChangeText={onChange}
                   onBlur={onBlur}
@@ -144,7 +146,7 @@ export default function LoginScreen() {
               name="password"
               render={({ field: { onChange, onBlur, value }, fieldState }) => (
                 <TextField
-                  label="Password"
+                  label={t('authentication:login.password')}
                   value={value}
                   onChangeText={onChange}
                   onBlur={onBlur}
@@ -159,14 +161,14 @@ export default function LoginScreen() {
           </View>
 
           <Button
-            label={locked ? `Try again in ${retryIn}s` : 'Sign in'}
+            label={locked ? t('authentication:login.lockedButton', { seconds: retryIn }) : t('authentication:login.submit')}
             onPress={() => void onSubmit()}
             loading={isSubmitting}
             disabled={locked}
           />
 
           <Link href="/forgot-password" style={styles.link}>
-            Forgot password?
+            {t('authentication:login.forgot')}
           </Link>
         </ThemedView>
       </ScrollView>

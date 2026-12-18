@@ -2,6 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { FormError } from '@/components/feedback/form-error';
@@ -11,6 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Chip } from '@/components/ui/chip';
+import { LanguageSwitcher } from '@/components/ui/language-switcher';
 import { SectionHeader } from '@/components/ui/section-header';
 import { TextField } from '@/components/ui/text-field';
 import { authApi } from '@/features/auth/api';
@@ -34,6 +36,7 @@ export default function ProfileScreen() {
 }
 
 function ProfileBody() {
+  const { t } = useTranslation();
   const theme = useTheme();
   const { user, updateUser, can } = useSession();
   const confirmSignOut = useSignOut();
@@ -88,7 +91,7 @@ function ProfileBody() {
   // The session guarantees a user once authenticated; this guards a deep
   // link that resolves before the identity lands.
   if (!user) {
-    return <LoadingView label="Loading your profile…" />;
+    return <LoadingView label={t('common:states.loadingProfile')} />;
   }
 
   const displayName = user.full_name || user.username;
@@ -125,21 +128,21 @@ function ProfileBody() {
 
         <View style={styles.badgeRow}>
           <Badge
-            label={user.email_verified_at ? 'Email verified' : 'Email not verified'}
+            label={user.email_verified_at ? t('settings:profile.emailVerified') : t('settings:profile.emailNotVerified')}
             tone={user.email_verified_at ? 'success' : 'warning'}
             dot
           />
-          <Badge label={user.is_active ? 'Active account' : 'Inactive account'} tone={user.is_active ? 'success' : 'neutral'} />
+          <Badge label={user.is_active ? t('settings:profile.activeAccount') : t('settings:profile.inactiveAccount')} tone={user.is_active ? 'success' : 'neutral'} />
         </View>
 
         {/* Verification */}
         {!user.email_verified_at ? (
           <View style={styles.verifyRow}>
             {resendState === 'sent' ? (
-              <Badge label="Verification email sent" tone="success" />
+              <Badge label={t('settings:profile.verificationSent')} tone="success" />
             ) : (
               <Button
-                label={resendState === 'sending' ? 'Sending…' : 'Resend verification email'}
+                label={resendState === 'sending' ? t('authentication:forgot.sending') : t('settings:profile.resendVerification')}
                 variant="ghost"
                 size="sm"
                 loading={resendState === 'sending'}
@@ -147,33 +150,42 @@ function ProfileBody() {
               />
             )}
             {resendState === 'error' ? (
-              <Badge label="Could not send — try again" tone="danger" />
+              <Badge label={t('settings:profile.resendError')} tone="danger" />
             ) : null}
           </View>
         ) : null}
       </Card>
 
+      {/* Language */}
+      <Card style={styles.stack}>
+        <SectionHeader
+          title={t('common:language.title')}
+          subtitle={t('common:language.description')}
+        />
+        <LanguageSwitcher />
+      </Card>
+
       {/* Account facts */}
       <Card style={styles.stack}>
-        <SectionHeader title="Account" />
-        <DetailRow label="Email" value={user.email} />
-        <DetailRow label="Account created" value={formatDate(user.date_joined)} />
+        <SectionHeader title={t('settings:profile.account')} />
+        <DetailRow label={t('common:labels.email')} value={user.email} />
+        <DetailRow label={t('settings:profile.accountCreated')} value={formatDate(user.date_joined)} />
         <DetailRow
-          label="System role"
-          value={user.role_display ?? '— (dynamic RBAC roles below)'}
+          label={t('settings:profile.systemRole')}
+          value={user.role_display ?? t('settings:profile.systemRoleDynamic')}
         />
-        <ChipRow label="Roles" values={user.roles.map(humanize)} />
-        <ChipRow label="Departments" values={user.departments.map(humanize)} />
+        <ChipRow label={t('common:labels.roles')} values={user.roles.map(humanize)} />
+        <ChipRow label={t('common:labels.departments')} values={user.departments.map(humanize)} />
       </Card>
 
       {/* Editable name — only when the backend grants the permission. */}
       <Card style={styles.stack}>
         <SectionHeader
-          title="Profile details"
+          title={t('settings:profile.detailsTitle')}
           subtitle={
             canEdit
-              ? 'Your full name is shown across orders, assignments and reports.'
-              : 'Your role does not allow editing your own profile.'
+              ? t('settings:profile.editAllowed')
+              : t('settings:profile.editDenied')
           }
         />
 
@@ -185,7 +197,7 @@ function ProfileBody() {
               name="fullName"
               render={({ field: { onChange, onBlur, value }, fieldState }) => (
                 <TextField
-                  label="Full name"
+                  label={t('common:labels.fullName')}
                   value={value}
                   onChangeText={(text) => {
                     onChange(text);
@@ -199,9 +211,9 @@ function ProfileBody() {
                 />
               )}
             />
-            {saved ? <Badge label="Profile updated" tone="success" dot /> : null}
+            {saved ? <Badge label={t('settings:profile.saved')} tone="success" dot /> : null}
             <Button
-              label="Save changes"
+              label={t('common:actions.saveChanges')}
               fullWidth
               onPress={() => void onSubmit()}
               loading={isSubmitting}
@@ -213,11 +225,11 @@ function ProfileBody() {
       {/* Security */}
       <Card style={styles.stack}>
         <SectionHeader
-          title="Security"
-          subtitle="Change the password used to sign in on this device and the web app."
+          title={t('settings:profile.security')}
+          subtitle={t('settings:profile.securityDescription')}
         />
         <Button
-          label="Change password"
+          label={t('common:actions.changePassword')}
           variant="secondary"
           fullWidth
           onPress={() => router.push('/change-password')}
@@ -227,10 +239,10 @@ function ProfileBody() {
       {/* Session */}
       <Card style={styles.stack}>
         <SectionHeader
-          title="Session"
-          subtitle="Signing out clears the local session and the tokens stored on this device."
+          title={t('common:labels.session')}
+          subtitle={t('settings:profile.sessionDescription')}
         />
-        <Button label="Sign out" variant="danger" fullWidth onPress={confirmSignOut} />
+        <Button label={t('common:actions.signOut')} variant="danger" fullWidth onPress={confirmSignOut} />
       </Card>
     </ScrollView>
   );
@@ -254,6 +266,7 @@ function DetailRow({ label, value }: { label: string; value: string }) {
 }
 
 function ChipRow({ label, values }: { label: string; values: string[] }) {
+  const { t } = useTranslation();
   const theme = useTheme();
   return (
     <View style={styles.chipRow}>
@@ -262,7 +275,7 @@ function ChipRow({ label, values }: { label: string; values: string[] }) {
       </Text>
       <View style={styles.chips}>
         {values.length === 0 ? (
-          <Text style={[styles.detailValue, { color: theme.colors.text }]}>None</Text>
+          <Text style={[styles.detailValue, { color: theme.colors.text }]}>{t('common:labels.none')}</Text>
         ) : (
           values.map((value) => <Chip key={value} label={value} size="sm" />)
         )}

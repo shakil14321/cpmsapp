@@ -1,5 +1,6 @@
 import { Pressable, View, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 
 import { Card } from '@/components/ui/card';
 import { ThemedText } from '@/components/themed-text';
@@ -9,13 +10,14 @@ import { useDashboardReport } from '@/features/reports/hooks';
 import type { OverallStatus } from '@/lib/api/types';
 
 export function RecentOrders({ canViewOrders }: { canViewOrders: boolean }) {
+  const { t } = useTranslation();
   const report = useDashboardReport();
 
   if (report.isPending) {
     return (
       <Card style={styles.card}>
         <ThemedText type="small" themeColor="textSecondary">
-          Loading recent orders…
+          {t('dashboard:recentOrders.loading')}
         </ThemedText>
       </Card>
     );
@@ -25,7 +27,7 @@ export function RecentOrders({ canViewOrders }: { canViewOrders: boolean }) {
     return (
       <Card style={styles.card}>
         <ThemedText type="small" themeColor="textSecondary">
-          Recent orders are unavailable right now.
+          {t('dashboard:recentOrders.error')}
         </ThemedText>
       </Card>
     );
@@ -36,18 +38,18 @@ export function RecentOrders({ canViewOrders }: { canViewOrders: boolean }) {
   return (
     <Card style={styles.card}>
       <View style={styles.header}>
-        <ThemedText type="smallBold">Recent orders</ThemedText>
+        <ThemedText type="smallBold">{t('dashboard:recentOrders.title')}</ThemedText>
         {canViewOrders ? (
           <Pressable onPress={() => router.push('/orders')} hitSlop={8}>
             <ThemedText type="small" style={styles.linkText}>
-              View all
+              {t('dashboard:recentOrders.viewAll')}
             </ThemedText>
           </Pressable>
         ) : null}
       </View>
       {orders.length === 0 ? (
         <ThemedText type="small" themeColor="textSecondary">
-          No orders yet.
+          {t('dashboard:recentOrders.empty')}
         </ThemedText>
       ) : (
         <View style={styles.list}>
@@ -62,8 +64,8 @@ export function RecentOrders({ canViewOrders }: { canViewOrders: boolean }) {
                   {order.order_number}
                 </ThemedText>
                 <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-                  {order.cutting_man?.full_name ?? 'Unassigned'} ·{' '}
-                  {order.operator?.full_name ?? 'Unassigned'}
+                  {order.cutting_man?.full_name ?? t('common:labels.unassigned')} ·{' '}
+                  {order.operator?.full_name ?? t('common:labels.unassigned')}
                 </ThemedText>
               </View>
               <OverallStatusBadge status={order.overall_status as OverallStatus} />

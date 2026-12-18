@@ -1,3 +1,4 @@
+import i18n from '@/i18n';
 import { errorSummary, normalizeError } from '@/lib/api/errors';
 
 /**
@@ -7,6 +8,8 @@ import { errorSummary, normalizeError } from '@/lib/api/errors';
  * means the caller lacks the permission, while a 404 means the record is absent
  * or outside their scope. Collapsing both into "something went wrong" is what
  * makes access problems hard to diagnose.
+ *
+ * Titles are translated at call time; `detail` stays as returned by the API.
  */
 export function describeApiError(error: unknown): {
   title: string;
@@ -18,14 +21,14 @@ export function describeApiError(error: unknown): {
 
   if (apiError.isForbidden) {
     return {
-      title: 'Permission denied',
+      title: i18n.t('common:errors.permissionDeniedTitle'),
       description: apiError.detail,
       retryable: false,
     };
   }
   if (apiError.isNotFound) {
     return {
-      title: 'Not found',
+      title: i18n.t('common:errors.notFoundTitle'),
       description: apiError.detail,
       retryable: false,
     };
@@ -34,28 +37,36 @@ export function describeApiError(error: unknown): {
   // 400 `{"user": "User not found."}` rather than 404.
   if (apiError.fieldErrors.user) {
     return {
-      title: 'User not found',
+      title: i18n.t('common:errors.userNotFoundTitle'),
       description: apiError.fieldErrors.user.join(' '),
       retryable: false,
     };
   }
   if (apiError.isConflict) {
-    return { title: 'Change refused', description: apiError.detail, retryable: false };
+    return {
+      title: i18n.t('common:errors.changeRefusedTitle'),
+      description: apiError.detail,
+      retryable: false,
+    };
   }
   if (apiError.isNetworkError) {
     return {
-      title: 'Cannot reach the server',
+      title: i18n.t('common:errors.networkTitle'),
       description: apiError.detail,
       retryable: true,
     };
   }
   if (apiError.status === 400) {
     return {
-      title: 'Request rejected',
+      title: i18n.t('common:errors.requestRejectedTitle'),
       // `detail` is generic when DRF reports field errors; keep both.
       description: errorSummary(apiError),
       retryable: false,
     };
   }
-  return { title: 'Something went wrong', description: apiError.detail, retryable: true };
+  return {
+    title: i18n.t('common:errors.genericTitle'),
+    description: apiError.detail,
+    retryable: true,
+  };
 }

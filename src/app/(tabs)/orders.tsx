@@ -1,5 +1,6 @@
 import { router, type Href } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   FlatList,
   Pressable,
@@ -47,6 +48,7 @@ import type {
 } from '@/features/orders/types';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { useTheme } from '@/hooks/use-theme';
+import { enumLabel } from '@/i18n/labels';
 import { errorMessage } from '@/lib/api/errors';
 import type {
   OverallStatus,
@@ -56,28 +58,28 @@ import { formatDate, formatNumber } from '@/lib/utils/format';
 
 const PAGE_SIZE = 20;
 
-const OVERALL_FILTERS: Array<{ value: OverallStatus; label: string }> = [
-  { value: 'PENDING' as OverallStatus, label: 'Pending' },
-  { value: 'IN_PROGRESS' as OverallStatus, label: 'In progress' },
-  { value: 'COMPLETED' as OverallStatus, label: 'Completed' },
+const OVERALL_FILTERS: Array<{ value: OverallStatus; labelKey: string }> = [
+  { value: 'PENDING', labelKey: 'statuses:overall.PENDING' },
+  { value: 'IN_PROGRESS', labelKey: 'statuses:overall.IN_PROGRESS' },
+  { value: 'COMPLETED', labelKey: 'statuses:overall.COMPLETED' },
 ];
 
-const CUTTING_FILTERS: Array<{ value: ProductionStatus; label: string }> = [
-  { value: 'PENDING' as ProductionStatus, label: 'Pending' },
-  { value: 'COMPLETED' as ProductionStatus, label: 'Completed' },
+const CUTTING_FILTERS: Array<{ value: ProductionStatus; labelKey: string }> = [
+  { value: 'PENDING', labelKey: 'statuses:production.PENDING' },
+  { value: 'COMPLETED', labelKey: 'statuses:production.COMPLETED' },
 ];
 
-const OPERATOR_FILTERS: Array<{ value: ProductionStatus; label: string }> = [
-  { value: 'PENDING' as ProductionStatus, label: 'Pending' },
-  { value: 'COMPLETED' as ProductionStatus, label: 'Completed' },
+const OPERATOR_FILTERS: Array<{ value: ProductionStatus; labelKey: string }> = [
+  { value: 'PENDING', labelKey: 'statuses:production.PENDING' },
+  { value: 'COMPLETED', labelKey: 'statuses:production.COMPLETED' },
 ];
 
-const SORTS: { value: string; label: string }[] = [
-  { value: '-created_at', label: 'Newest' },
-  { value: 'created_at', label: 'Oldest' },
-  { value: 'order_number', label: 'Number A-Z' },
-  { value: '-order_number', label: 'Number Z-A' },
-  { value: 'overall_status', label: 'Status' },
+const SORTS: { value: string; labelKey: string }[] = [
+  { value: '-created_at', labelKey: 'orders:sort.newest' },
+  { value: 'created_at', labelKey: 'orders:sort.oldest' },
+  { value: 'order_number', labelKey: 'orders:sort.numberAsc' },
+  { value: '-order_number', labelKey: 'orders:sort.numberDesc' },
+  { value: 'overall_status', labelKey: 'orders:sort.status' },
 ];
 
 function SelectionCheck({
@@ -122,6 +124,7 @@ function OrderRow({
   onToggle: () => void;
   selectable: boolean;
 }) {
+  const { t } = useTranslation();
   const image = order.generated_image ?? order.original_image;
 
   return (
@@ -132,13 +135,13 @@ function OrderRow({
             <SelectionCheck
               checked={selected}
               onPress={onToggle}
-              label={`Select order ${order.order_number}`}
+              label={t('orders:selectOrder', { number: order.order_number })}
             />
           </View>
         ) : null}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Open order ${order.order_number}`}
+          accessibilityLabel={t('orders:openOrder', { number: order.order_number })}
           onPress={() => router.push(`/orders/${order.id}` as Href)}
           style={({ pressed }) => [styles.rowBodyPressable, pressed && styles.pressed]}
         >
@@ -146,7 +149,7 @@ function OrderRow({
             src={image}
             version={order.updated_at}
             style={styles.thumb}
-            accessibilityLabel={`Order card for ${order.order_number}`}
+            accessibilityLabel={t('orders:orderCardA11y', { number: order.order_number })}
           />
           <View style={styles.rowBody}>
             <View style={styles.rowHeader}>
@@ -156,16 +159,16 @@ function OrderRow({
               <OverallStatusBadge status={order.overall_status} />
             </View>
             <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-              {order.cutting_man?.full_name ?? 'Unassigned'} ·{' '}
-              {order.operator?.full_name ?? 'Unassigned'}
+              {order.cutting_man?.full_name ?? t('common:labels.unassigned')} ·{' '}
+              {order.operator?.full_name ?? t('common:labels.unassigned')}
             </ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
               {formatDate(order.created_at)}
             </ThemedText>
             <View style={styles.rowStatuses}>
-              <ThemedText type="small" themeColor="textSecondary">Cutting</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">{t('common:labels.cutting')}</ThemedText>
               <ProductionStatusBadge status={order.cutting_status} />
-              <ThemedText type="small" themeColor="textSecondary">Operator</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">{t('common:labels.operator')}</ThemedText>
               <ProductionStatusBadge status={order.operator_status} />
             </View>
           </View>
@@ -176,6 +179,7 @@ function OrderRow({
 }
 
 function OrdersList() {
+  const { t } = useTranslation();
   const { can } = useSession();
   const [search, setSearch] = useState('');
   const [overallStatus, setOverallStatus] = useState<OverallStatus | undefined>();
@@ -291,11 +295,11 @@ function OrdersList() {
   return (
     <View style={styles.screen}>
       <ScreenHeader
-        title="Orders"
+        title={t('orders:title')}
         subtitle={
           query.data
-            ? `${formatNumber(count)} order${count === 1 ? '' : 's'}`
-            : 'Loading…'
+            ? t('orders:orderCount', { count, formattedCount: formatNumber(count) })
+            : t('common:actions.loading')
         }
         right={
           <>
@@ -304,10 +308,10 @@ function OrdersList() {
               disabled={query.isFetching}
               hitSlop={8}
               accessibilityRole="button"
-              accessibilityLabel="Refresh orders"
+              accessibilityLabel={t('orders:refreshA11y')}
             >
               <ThemedText type="small" themeColor="text" style={styles.link}>
-                {query.isFetching ? 'Refreshing…' : 'Refresh'}
+                {query.isFetching ? t('common:actions.refreshing') : t('common:actions.refresh')}
               </ThemedText>
             </Pressable>
             {can('orders.create_order') ? (
@@ -315,10 +319,10 @@ function OrdersList() {
                 onPress={() => router.push('/orders/new' as Href)}
                 hitSlop={8}
                 accessibilityRole="button"
-                accessibilityLabel="Create order"
+                accessibilityLabel={t('orders:create')}
               >
                 <ThemedText type="small" themeColor="text" style={styles.link}>
-                  New
+                  {t('common:actions.new')}
                 </ThemedText>
               </Pressable>
             ) : null}
@@ -328,20 +332,20 @@ function OrdersList() {
 
       <View style={styles.toolbar}>
         <TextField
-          label="Search"
+          label={t('orders:searchLabel')}
           value={search}
           onChangeText={(value) => {
             setSearch(value);
             setPage(1);
           }}
-          placeholder="Order number, cutting man, operator…"
+          placeholder={t('orders:searchPlaceholder')}
           autoCapitalize="none"
           autoCorrect={false}
           returnKeyType="search"
         />
         <ChoiceRow
-          label="Overall"
-          options={OVERALL_FILTERS}
+          label={t('common:labels.overall')}
+          options={OVERALL_FILTERS.map((option) => ({ value: option.value, label: t(option.labelKey) }))}
           value={overallStatus}
           onChange={(value) => {
             setOverallStatus(value);
@@ -349,8 +353,8 @@ function OrdersList() {
           }}
         />
         <ChoiceRow
-          label="Cutting"
-          options={CUTTING_FILTERS}
+          label={t('common:labels.cutting')}
+          options={CUTTING_FILTERS.map((option) => ({ value: option.value, label: t(option.labelKey) }))}
           value={cuttingStatus}
           onChange={(value) => {
             setCuttingStatus(value);
@@ -358,8 +362,8 @@ function OrdersList() {
           }}
         />
         <ChoiceRow
-          label="Operator"
-          options={OPERATOR_FILTERS}
+          label={t('common:labels.operator')}
+          options={OPERATOR_FILTERS.map((option) => ({ value: option.value, label: t(option.labelKey) }))}
           value={operatorStatus}
           onChange={(value) => {
             setOperatorStatus(value);
@@ -367,8 +371,8 @@ function OrdersList() {
           }}
         />
         <ChoiceRow
-          label="Sort"
-          options={SORTS}
+          label={t('common:labels.sort')}
+          options={SORTS.map((option) => ({ value: option.value, label: t(option.labelKey) }))}
           value={ordering}
           onChange={(value) => {
             setOrdering(value);
@@ -377,7 +381,7 @@ function OrdersList() {
         />
         {hasFilters ? (
           <Pressable onPress={resetFilters} accessibilityRole="button">
-            <ThemedText type="small" style={styles.link}>Clear filters</ThemedText>
+            <ThemedText type="small" style={styles.link}>{t('common:actions.clearFilters')}</ThemedText>
           </Pressable>
         ) : null}
       </View>
@@ -386,12 +390,12 @@ function OrdersList() {
         <SelectionCheck
           checked={pageSelection === 'all'}
           onPress={() => setPageSelected(pageSelection !== 'all')}
-          label="Select all orders on this page"
+          label={t('orders:bulk.selectPage')}
         />
         <ThemedText type="small" themeColor="textSecondary" style={styles.selectionLabel}>
           {selectedTotal > 0
-            ? `${formatNumber(selectedTotal)} selected`
-            : 'Select all on this page'}
+            ? t('common:actions.selectedCount', { count: formatNumber(selectedTotal) })
+            : t('common:actions.selectAllOnPage')}
         </ThemedText>
         {selectedTotal > 0 && activeSelection.mode === 'ids' && count > orders.length ? (
           <Pressable
@@ -399,7 +403,7 @@ function OrdersList() {
             accessibilityRole="button"
           >
             <ThemedText type="small" style={styles.link}>
-              Select all {formatNumber(count)} matching
+              {t('orders:bulk.selectAllMatching', { count: formatNumber(count) })}
             </ThemedText>
           </Pressable>
         ) : null}
@@ -408,7 +412,7 @@ function OrdersList() {
             onPress={() => setSelection(clearSelection(activeSelection))}
             accessibilityRole="button"
           >
-            <ThemedText type="small" style={styles.link}>Clear</ThemedText>
+            <ThemedText type="small" style={styles.link}>{t('common:actions.clear')}</ThemedText>
           </Pressable>
         ) : null}
       </View>
@@ -417,7 +421,7 @@ function OrdersList() {
         <View style={styles.bulkRow}>
           {canBulkStatus ? (
             <Button
-              label="Bulk update status"
+              label={t('orders:bulk.updateStatus')}
               variant="secondary"
               onPress={() => setBulkMode('status')}
               style={styles.bulkButton}
@@ -425,7 +429,7 @@ function OrdersList() {
           ) : null}
           {canBulkAssign ? (
             <Button
-              label="Bulk assign"
+              label={t('orders:bulk.assign')}
               variant="secondary"
               onPress={() => setBulkMode('assign')}
               style={styles.bulkButton}
@@ -435,14 +439,14 @@ function OrdersList() {
       ) : null}
 
       {query.isPending ? (
-        <LoadingView label="Loading orders…" />
+        <LoadingView label={t('orders:loading')} />
       ) : query.isError ? (
         <StateView
-          title="Could not load orders"
+          title={t('orders:errorTitle')}
           description={errorMessage(query.error)}
         >
           <Button
-            label="Retry"
+            label={t('common:actions.retry')}
             variant="secondary"
             onPress={() => void query.refetch()}
             style={styles.retry}
@@ -468,11 +472,11 @@ function OrdersList() {
           ListEmptyComponent={
             <View style={styles.empty}>
               <StateView
-                title={hasFilters ? 'No orders match these filters' : 'No orders yet'}
+                title={hasFilters ? t('orders:emptyFilteredTitle') : t('orders:emptyTitle')}
                 description={
                   hasFilters
-                    ? 'Try a different search term or clear the filters.'
-                    : 'Create the first production order to get started.'
+                    ? t('orders:emptyFilteredDescription')
+                    : t('orders:emptyDescription')
                 }
               />
             </View>
@@ -481,17 +485,17 @@ function OrdersList() {
             count > 0 ? (
               <View style={styles.pagination}>
                 <Button
-                  label="Previous"
+                  label={t('common:actions.previous')}
                   variant="secondary"
                   disabled={page <= 1 || query.isFetching}
                   onPress={() => setPage((current) => Math.max(1, current - 1))}
                   style={styles.pageButton}
                 />
                 <ThemedText type="small" themeColor="textSecondary">
-                  Page {page} of {totalPages}
+                  {t('common:states.pageOf', { page: formatNumber(page), total: formatNumber(totalPages) })}
                 </ThemedText>
                 <Button
-                  label="Next"
+                  label={t('common:actions.next')}
                   variant="secondary"
                   disabled={!query.data?.next || query.isFetching}
                   onPress={() => setPage((current) => current + 1)}

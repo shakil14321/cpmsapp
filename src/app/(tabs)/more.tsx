@@ -1,6 +1,7 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { ChevronRight } from 'lucide-react-native';
+import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { RequireAuth } from '@/components/guards/require-auth';
@@ -39,22 +40,23 @@ export default function MoreScreen() {
 }
 
 function MoreBody() {
+  const { t } = useTranslation();
   const theme = useTheme();
   const { user, can, isSuperuser } = useSession();
   const confirmSignOut = useSignOut();
 
   const sections = visibleMoreSections(can);
   const accountItems = visibleAccountItems(can);
-  const displayName = user?.full_name || user?.username || 'Signed in';
+  const displayName = user?.full_name || user?.username || t('common:labels.signedIn');
   const initial = displayName.trim().charAt(0).toUpperCase() || '?';
   const version = Constants.expoConfig?.version ?? '1.0.0';
 
   return (
-    <Screen title="More" subtitle="Everything else in POMS" brand>
+    <Screen title={t('navigation:more.title')} subtitle={t('navigation:more.subtitle')} brand>
       {/* Identity: the profile is one tap away, from the top of the menu. */}
       <Card
         onPress={() => router.push('/profile')}
-        accessibilityLabel="Open your profile"
+        accessibilityLabel={t('common:labels.openProfile')}
         style={styles.identity}
       >
         <View
@@ -76,10 +78,10 @@ function MoreBody() {
             style={[Typography.caption, { color: theme.colors.textSecondary }]}
           >
             {[user?.username, user?.employee_code].filter(Boolean).join(' · ') ||
-              'Signed in'}
+              t('common:labels.signedIn')}
           </ThemedText>
           <View style={styles.badges}>
-            {isSuperuser ? <Badge label="Superuser" tone="accent" /> : null}
+            {isSuperuser ? <Badge label={t('common:labels.superuser')} tone="accent" /> : null}
             {(user?.roles ?? []).slice(0, 2).map((role) => (
               <Badge key={role} label={humanize(role)} tone="neutral" />
             ))}
@@ -92,20 +94,19 @@ function MoreBody() {
       {sections.length === 0 ? (
         <Card variant="alt" style={styles.emptyCard}>
           <ThemedText style={styles.emptyTitle}>
-            No extra tools for your account
+            {t('navigation:more.noToolsTitle')}
           </ThemedText>
           <ThemedText
             style={[Typography.body, { color: theme.colors.textSecondary }]}
           >
-            The tabs above cover everything your permissions allow. Ask an
-            administrator if you need access to another area.
+            {t('navigation:more.noToolsBody')}
           </ThemedText>
         </Card>
       ) : null}
 
       {sections.map((section) => (
         <View key={section.id} style={styles.group}>
-          <SectionHeader title={section.label.toUpperCase()} level="label" />
+          <SectionHeader title={t(section.labelKey).toUpperCase()} level="label" />
           <Card padding="none">
             {section.items.map((item, index) => (
               <MenuRow
@@ -120,7 +121,7 @@ function MoreBody() {
       ))}
 
       <View style={styles.group}>
-        <SectionHeader title="ACCOUNT" level="label" />
+        <SectionHeader title={t('navigation:sections.account').toUpperCase()} level="label" />
         <Card padding="none">
           {accountItems.map((item, index) => (
             <MenuRow
@@ -134,16 +135,15 @@ function MoreBody() {
       </View>
 
       <View style={styles.group}>
-        <SectionHeader title="SESSION" level="label" />
+        <SectionHeader title={t('navigation:sections.session').toUpperCase()} level="label" />
         <Card style={styles.sessionCard}>
           <ThemedText
             style={[Typography.caption, { color: theme.colors.textSecondary }]}
           >
-            Signing out clears the local session and the tokens stored on this
-            device.
+            {t('navigation:more.sessionNote')}
           </ThemedText>
           <Button
-            label="Sign out"
+            label={t('common:actions.signOut')}
             variant="danger"
             fullWidth
             onPress={confirmSignOut}
@@ -154,7 +154,7 @@ function MoreBody() {
       <ThemedText
         style={[styles.footer, Typography.caption, { color: theme.colors.textTertiary }]}
       >
-        POMS Mobile {version}
+        {t('common:labels.appVersion', { version })}
       </ThemedText>
     </Screen>
   );
@@ -169,14 +169,17 @@ function MenuRow({
   first: boolean;
   onPress: () => void;
 }) {
+  const { t } = useTranslation();
   const theme = useTheme();
+  const label = t(item.labelKey);
+  const description = item.descriptionKey ? t(item.descriptionKey) : undefined;
 
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={item.label}
-      accessibilityHint={item.description}
+      accessibilityLabel={label}
+      accessibilityHint={description}
       style={({ pressed }) => [
         styles.row,
         !first && {
@@ -193,13 +196,13 @@ function MenuRow({
       </View>
 
       <View style={styles.rowText}>
-        <ThemedText style={styles.rowLabel}>{item.label}</ThemedText>
-        {item.description ? (
+        <ThemedText style={styles.rowLabel}>{label}</ThemedText>
+        {description ? (
           <ThemedText
             numberOfLines={1}
             style={[Typography.caption, { color: theme.colors.textSecondary }]}
           >
-            {item.description}
+            {description}
           </ThemedText>
         ) : null}
       </View>

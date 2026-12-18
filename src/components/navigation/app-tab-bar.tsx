@@ -1,5 +1,6 @@
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Keyboard, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -27,6 +28,7 @@ export function AppTabBar({
   state,
   navigateToTab,
 }: BottomTabBarProps) {
+  const { t } = useTranslation();
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { can } = useSession();
@@ -67,13 +69,14 @@ export function AppTabBar({
         const route = state.routes.find((candidate) => candidate.name === tab.name);
         if (!route) return null;
         const focused = route.key === focusedKey;
+        const label = t(tab.labelKey);
 
         return (
           <Pressable
             key={tab.name}
             onPress={() => navigateToTab(route.key)}
             accessibilityRole="tab"
-            accessibilityLabel={tab.label}
+            accessibilityLabel={label}
             accessibilityState={{ selected: focused }}
             hitSlop={4}
             style={styles.item}
@@ -103,7 +106,7 @@ export function AppTabBar({
                 },
               ]}
             >
-              {tab.label}
+              {label}
             </ThemedText>
           </Pressable>
         );

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 
@@ -40,6 +41,7 @@ import { QuickActions } from './quick-actions';
 const DATE_FILTER_CHILD_INDEX = 1;
 
 export function DashboardScreen() {
+  const { t } = useTranslation();
   const theme = useTheme();
   const { user, can } = useSession();
   const [dateRange, setDateRange] = useState<DateRange>('today');
@@ -49,7 +51,8 @@ export function DashboardScreen() {
   // The reports count orders created inside this inclusive window; the preset is
   // resolved once per selection so the query keys stay stable across renders.
   const window = useMemo(() => rangeWindow(dateRange), [dateRange]);
-  const rangeName = DATE_RANGES.find((option) => option.value === dateRange)?.label;
+  const rangeOption = DATE_RANGES.find((option) => option.value === dateRange);
+  const rangeName = rangeOption ? t(rangeOption.labelKey) : undefined;
   const dashboard = useDashboardReport(window);
   const production = useProductionReport(window);
   // Same window, so the employee card always describes the orders the KPI
@@ -77,7 +80,7 @@ export function DashboardScreen() {
       <View style={styles.loading}>
         <ActivityIndicator size="large" />
         <ThemedText type="small" themeColor="textSecondary">
-          Loading statistics…
+          {t('dashboard:loadingStatistics')}
         </ThemedText>
       </View>
     );
@@ -86,11 +89,11 @@ export function DashboardScreen() {
   if (dashboard.isError) {
     return (
       <StateView
-        title="Could not load dashboard statistics"
+        title={t('dashboard:errorTitle')}
         description={dashboard.error instanceof Error ? dashboard.error.message : undefined}
       >
         <Button
-          label="Retry"
+          label={t('common:actions.retry')}
           variant="secondary"
           onPress={() => void refetchAll()}
           style={{ marginTop: Spacing.two, minWidth: 160 }}
@@ -112,7 +115,9 @@ export function DashboardScreen() {
       }
     >
       <ThemedText style={styles.greeting}>
-        Welcome back, {user?.full_name?.split(' ')[0] ?? 'there'}
+        {user?.full_name?.split(' ')[0]
+          ? t('dashboard:greeting', { name: user.full_name.split(' ')[0] })
+          : t('dashboard:greetingFallback')}
       </ThemedText>
 
       {/* Date filter: scopes the KPI figures to orders created in the window.
@@ -193,8 +198,8 @@ export function DashboardScreen() {
 
 interface QuickLink {
   to: string;
-  label: string;
-  description: string;
+  labelKey: string;
+  descriptionKey: string;
   permissions: string[];
   available: boolean;
 }
@@ -202,35 +207,36 @@ interface QuickLink {
 const QUICK_LINKS: QuickLink[] = [
   {
     to: '/production',
-    label: 'My work',
-    description: 'Orders assigned to you and their production status.',
+    labelKey: 'dashboard:personal.links.myWork',
+    descriptionKey: 'dashboard:personal.links.myWorkDescription',
     permissions: ['production.update_status'],
     available: true,
   },
   {
     to: '/orders',
-    label: 'Orders',
-    description: 'Browse the orders your role allows you to see.',
+    labelKey: 'dashboard:personal.links.orders',
+    descriptionKey: 'dashboard:personal.links.ordersDescription',
     permissions: ['orders.view_order'],
     available: true,
   },
   {
     to: '/targets',
-    label: 'Targets',
-    description: 'Track targets and the completion credits you have earned.',
+    labelKey: 'dashboard:personal.links.targets',
+    descriptionKey: 'dashboard:personal.links.targetsDescription',
     permissions: ['targets.view_targets'],
     available: true,
   },
   {
     to: '/profile',
-    label: 'My profile',
-    description: 'Review your account details and change your password.',
+    labelKey: 'dashboard:personal.links.profile',
+    descriptionKey: 'dashboard:personal.links.profileDescription',
     permissions: [],
     available: true,
   },
 ];
 
 function PersonalDashboard() {
+  const { t } = useTranslation();
   const { user } = useSession();
   const { canAny } = useSession();
 
@@ -241,10 +247,12 @@ function PersonalDashboard() {
   return (
     <ScrollView contentContainerStyle={styles.scrollContent}>
       <ThemedText style={styles.greeting}>
-        Welcome back, {user?.full_name?.split(' ')[0] ?? 'there'}
+        {user?.full_name?.split(' ')[0]
+          ? t('dashboard:greeting', { name: user.full_name.split(' ')[0] })
+          : t('dashboard:greetingFallback')}
       </ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
-        Your workspace — only the areas your role allows are shown here.
+        {t('dashboard:personal.description')}
       </ThemedText>
 
       <View style={styles.grid}>
@@ -261,13 +269,13 @@ function PersonalDashboard() {
           >
             <Card style={styles.quickLinkCard}>
               <View style={styles.quickLinkHeader}>
-                <ThemedText type="smallBold">{link.label}</ThemedText>
+                <ThemedText type="smallBold">{t(link.labelKey)}</ThemedText>
                 <ThemedText type="small" themeColor="textSecondary">
-                  {link.available ? '›' : 'Soon'}
+                  {link.available ? '›' : t('common:labels.comingSoon')}
                 </ThemedText>
               </View>
               <ThemedText type="small" themeColor="textSecondary">
-                {link.description}
+                {t(link.descriptionKey)}
               </ThemedText>
             </Card>
           </Pressable>
@@ -287,9 +295,10 @@ export function DashboardScreenComponent() {
 }
 
 export default function DashboardTabScreen() {
+  const { t } = useTranslation();
   return (
     <View style={styles.screen}>
-      <ScreenHeader brand title="Home" subtitle="Production overview" />
+      <ScreenHeader brand title={t('navigation:tabs.home')} subtitle={t('dashboard:kpi.groups.production')} />
       <DashboardScreenComponent />
     </View>
   );

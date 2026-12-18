@@ -1,5 +1,7 @@
+import { useTranslation } from 'react-i18next';
+
 import { Badge } from '@/components/ui/badge';
-import { OVERALL_STATUS_META, PRODUCTION_STATUS_META } from '@/constants/status';
+import { enumLabel } from '@/i18n/labels';
 import { humanize } from '@/lib/utils/format';
 import type { OverallStatus, ProductionStatus } from '@/lib/api/types';
 
@@ -16,10 +18,11 @@ const PRODUCTION_TONE = {
 
 /** Pill for an order's overall status (PENDING / IN_PROGRESS / COMPLETED). */
 export function OverallStatusBadge({ status }: { status: OverallStatus }) {
-  const meta = OVERALL_STATUS_META[status];
+  // Subscribe to language changes so the label re-renders immediately.
+  useTranslation();
   return (
     <Badge
-      label={meta?.label ?? humanize(String(status))}
+      label={enumLabel('overall', status)}
       tone={OVERALL_TONE[status] ?? 'neutral'}
     />
   );
@@ -31,10 +34,10 @@ export function ProductionStatusBadge({
 }: {
   status: ProductionStatus;
 }) {
-  const meta = PRODUCTION_STATUS_META[status];
+  useTranslation();
   return (
     <Badge
-      label={meta?.label ?? humanize(String(status))}
+      label={enumLabel('production', status)}
       tone={PRODUCTION_TONE[status] ?? 'neutral'}
     />
   );
@@ -42,5 +45,29 @@ export function ProductionStatusBadge({
 
 /** Pill for an account's active / inactive state. */
 export function ActiveBadge({ active }: { active: boolean }) {
-  return <Badge label={active ? 'Active' : 'Inactive'} tone={active ? 'success' : 'neutral'} />;
+  const { t } = useTranslation();
+  return (
+    <Badge
+      label={active ? t('common:labels.active') : t('common:labels.inactive')}
+      tone={active ? 'success' : 'neutral'}
+    />
+  );
+}
+
+/** Pill for an arbitrary known enum value (e.g. invitation status). */
+export function EnumBadge({
+  group,
+  value,
+}: {
+  group: 'invitation' | 'target' | 'period' | 'department' | 'holidayType';
+  value: string;
+}) {
+  useTranslation();
+  const fallback = humanize(String(value));
+  return (
+    <Badge
+      label={enumLabel(group, String(value), fallback)}
+      tone={value === 'ACCEPTED' || value === 'ACTIVE' || value === 'COMPLETED' ? 'success' : 'neutral'}
+    />
+  );
 }

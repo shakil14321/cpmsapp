@@ -1,4 +1,5 @@
 import { router, Stack, type Href } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { RequirePermission } from '@/components/guards/require-permission';
@@ -8,33 +9,32 @@ import { Spacing } from '@/constants/theme';
 import { useSession } from '@/features/auth/session';
 
 function ReportsHome() {
+  const { t } = useTranslation();
   const { can } = useSession();
   const canViewTargets = can('targets.view_targets');
 
   return (
     <View style={styles.screen}>
-      <Stack.Screen options={{ title: 'Reports' }} />
+      <Stack.Screen options={{ title: t('reports:title') }} />
       <ScrollView contentContainerStyle={styles.content}>
         {canViewTargets ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Open production targets"
+            accessibilityLabel={t('reports:productionTargetsA11y')}
             onPress={() => router.push('/targets' as Href)}
             style={({ pressed }) => (pressed ? styles.pressed : undefined)}
           >
             <Card style={styles.card}>
-              <ThemedText type="smallBold">Production targets</ThemedText>
+              <ThemedText type="smallBold">{t('reports:productionTargets')}</ThemedText>
               <ThemedText type="small" themeColor="textSecondary">
-                Per-employee targets and the completion credits earned against
-                them.
+                {t('reports:productionTargetsDescription')}
               </ThemedText>
             </Card>
           </Pressable>
         ) : null}
 
         <ThemedText type="small" themeColor="textSecondary" style={styles.note}>
-          Headline statistics are on the dashboard. Further report screens
-          arrive in a later phase.
+          {t('reports:note')}
         </ThemedText>
       </ScrollView>
     </View>

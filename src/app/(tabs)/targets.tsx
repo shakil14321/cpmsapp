@@ -1,5 +1,6 @@
 import { router, type Href } from 'expo-router';
 import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   FlatList,
   Pressable,
@@ -28,6 +29,7 @@ import {
   isUpcomingOrPendingConfiguration,
 } from '@/features/targets/utils';
 import { useTheme } from '@/hooks/use-theme';
+import { enumLabel } from '@/i18n/labels';
 import { errorMessage } from '@/lib/api/errors';
 import {
   DEPARTMENTS,
@@ -41,11 +43,11 @@ const PAGE_SIZE = 20;
 
 /** Newest start date first — the backend's own default ordering. */
 const DEFAULT_ORDERING = '-start_date';
-const SORTS: { value: string; label: string }[] = [
-  { value: DEFAULT_ORDERING, label: 'Start ↓' },
-  { value: 'start_date', label: 'Start ↑' },
-  { value: '-created_at', label: 'Created ↓' },
-  { value: 'created_at', label: 'Created ↑' },
+const SORTS: { value: string; labelKey: string }[] = [
+  { value: DEFAULT_ORDERING, labelKey: 'targets:sorts.startDesc' },
+  { value: 'start_date', labelKey: 'targets:sorts.startAsc' },
+  { value: '-created_at', labelKey: 'targets:sorts.createdDesc' },
+  { value: 'created_at', labelKey: 'targets:sorts.createdAsc' },
 ];
 
 function FilterChip({
@@ -132,10 +134,11 @@ function ChipRow<T extends string>({
 }
 
 function TargetRow({ target }: { target: EmployeeTarget }) {
+  const { t } = useTranslation();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Open target for ${target.employee.full_name}`}
+      accessibilityLabel={t('targets:openTargetA11y', { name: target.employee.full_name })}
       onPress={() => router.push(`/targets/${target.id}` as Href)}
       style={({ pressed }) => (pressed ? styles.pressed : undefined)}
     >
@@ -145,8 +148,8 @@ function TargetRow({ target }: { target: EmployeeTarget }) {
             {target.employee.full_name}
           </ThemedText>
           <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-            {target.employee.employee_code} · {humanize(target.department)} ·{' '}
-            {humanize(target.period_type)}
+            {target.employee.employee_code} · {enumLabel('department', target.department)} ·{' '}
+            {enumLabel('period', target.period_type)}
           </ThemedText>
         </View>
 
@@ -170,13 +173,13 @@ function ScheduledCard({
   configurations: TargetConfiguration[];
   onOpen?: (configurationId: string) => void;
 }) {
+  const { t } = useTranslation();
   return (
     <Card variant="alt" style={styles.scheduled}>
-      <ThemedText type="smallBold">Scheduled targets</ThemedText>
+      <ThemedText type="smallBold">{t('targets:scheduled.title')}</ThemedText>
       <ThemedText type="small" themeColor="textSecondary">
-        These targets repeat automatically. A start date is not a change: a new
-        configuration starts the next day (daily) and the next Monday (weekly).
-        {onOpen ? ' Tap a target to edit it.' : ''}
+        {t('targets:scheduled.description')}
+        {onOpen ? ` ${t('targets:scheduled.tapToEdit')}` : ''}
       </ThemedText>
       {configurations.map((configuration) => {
         const schedule = describeConfigurationSchedule(configuration);
@@ -187,7 +190,7 @@ function ScheduledCard({
             accessibilityRole={onOpen ? 'button' : undefined}
             accessibilityLabel={
               onOpen
-                ? `Edit target for ${configuration.employee.full_name}`
+                ? t('targets:scheduled.editA11y', { name: configuration.employee.full_name })
                 : undefined
             }
             onPress={() => onOpen?.(configuration.id)}
@@ -205,7 +208,7 @@ function ScheduledCard({
                 themeColor="textSecondary"
                 numberOfLines={1}
               >
-                {humanize(configuration.department)} · {schedule.currentLine}
+                {enumLabel('department', configuration.department)} · {schedule.currentLine}
               </ThemedText>
             </View>
             {schedule.initialStartLine ? (
@@ -226,6 +229,7 @@ function ScheduledCard({
 }
 
 function TargetsList() {
+  const { t } = useTranslation();
   const { can } = useSession();
   const canManage = can('targets.manage_targets');
   const [department, setDepartment] = useState<DepartmentCode | null>(null);
@@ -275,18 +279,18 @@ function TargetsList() {
   return (
     <View style={styles.screen}>
       <ScreenHeader
-        title="Targets"
-        subtitle={query.data ? `${formatNumber(count)} total` : 'Loading…'}
+        title={t('targets:title')}
+        subtitle={query.data ? t('targets:total', { count: formatNumber(count) }) : t('common:actions.loading')}
         right={
           canManage ? (
             <Pressable
               onPress={() => router.push('/targets/new' as Href)}
               hitSlop={8}
               accessibilityRole="button"
-              accessibilityLabel="Create target configuration"
+              accessibilityLabel={t('targets:createA11y')}
             >
               <ThemedText type="small" themeColor="text" style={styles.link}>
-                New
+                {t('common:actions.new')}
               </ThemedText>
             </Pressable>
           ) : null
@@ -295,9 +299,9 @@ function TargetsList() {
 
       <View style={styles.toolbar}>
         <ChipRow
-          label="Department"
-          allLabel="All"
-          options={DEPARTMENTS}
+          label={t('targets:filters.department')}
+          allLabel={t('targets:filters.all')}
+          options={DEPARTMENTS.map((option) => ({ value: option.value, label: enumLabel('department', option.value, option.label) }))}
           value={department}
           onChange={(next) => {
             setDepartment(next);
@@ -305,9 +309,9 @@ function TargetsList() {
           }}
         />
         <ChipRow
-          label="Period"
-          allLabel="All"
-          options={PERIOD_TYPES}
+          label={t('targets:filters.period')}
+          allLabel={t('targets:filters.all')}
+          options={PERIOD_TYPES.map((option) => ({ value: option.value, label: enumLabel('period', option.value, option.label) }))}
           value={periodType}
           onChange={(next) => {
             setPeriodType(next);
@@ -320,7 +324,7 @@ function TargetsList() {
             themeColor="textSecondary"
             style={styles.chipLabel}
           >
-            Sort
+            {t('targets:filters.sort')}
           </ThemedText>
           <ScrollView
             horizontal
@@ -330,8 +334,8 @@ function TargetsList() {
             {SORTS.map((sort) => (
               <FilterChip
                 key={sort.value}
-                group="Sort"
-                label={sort.label}
+                group={t('targets:filters.sort')}
+                label={t(sort.labelKey)}
                 active={ordering === sort.value}
                 onPress={() => {
                   setOrdering(sort.value);
@@ -342,19 +346,19 @@ function TargetsList() {
           </ScrollView>
         </View>
         <ThemedText type="small" themeColor="textSecondary">
-          {query.data ? `${formatNumber(count)} total` : ''}
+          {query.data ? t('targets:total', { count: formatNumber(count) }) : ''}
         </ThemedText>
       </View>
 
       {query.isPending ? (
-        <LoadingView label="Loading targets…" />
+        <LoadingView label={t('targets:loading')} />
       ) : query.isError ? (
         <StateView
-          title="Could not load targets"
+          title={t('targets:errorTitle')}
           description={errorMessage(query.error)}
         >
           <Button
-            label="Retry"
+            label={t('common:actions.retry')}
             variant="secondary"
             onPress={() => void query.refetch()}
             style={styles.retry}
@@ -390,15 +394,15 @@ function TargetsList() {
           ListEmptyComponent={
             <View style={styles.empty}>
               <StateView
-                title={hasFilters ? 'No targets match' : 'No targets yet'}
+                title={hasFilters ? t('targets:emptyFilteredTitle') : t('targets:emptyScheduledTitle')}
                 description={
                   hasFilters
-                    ? 'Clear the department or period filter to see all targets.'
+                    ? t('targets:emptyFilteredDescription')
                     : scheduled.length > 0
-                      ? 'The scheduled targets above have no period yet. Each period appears here on its start date.'
+                      ? t('targets:emptyScheduledDescription')
                       : canManage
-                        ? 'Tap New to set a daily and weekly target. The daily target starts the next day and the weekly target the next Monday.'
-                        : 'Targets are generated from recurring configurations and appear here once a period exists for an employee.'
+                        ? t('targets:emptyManageDescription')
+                        : t('targets:emptyReadOnlyDescription')
                 }
               />
             </View>
@@ -407,17 +411,17 @@ function TargetsList() {
             count > 0 ? (
               <View style={styles.pagination}>
                 <Button
-                  label="Previous"
+                  label={t('common:actions.previous')}
                   variant="secondary"
                   disabled={page <= 1 || query.isFetching}
                   onPress={() => setPage((current) => Math.max(1, current - 1))}
                   style={styles.pageButton}
                 />
                 <ThemedText type="small" themeColor="textSecondary">
-                  Page {page} of {totalPages}
+                  {t('common:states.pageOf', { page: formatNumber(page), total: formatNumber(totalPages) })}
                 </ThemedText>
                 <Button
-                  label="Next"
+                  label={t('common:actions.next')}
                   variant="secondary"
                   disabled={!query.data?.next || query.isFetching}
                   onPress={() => setPage((current) => current + 1)}

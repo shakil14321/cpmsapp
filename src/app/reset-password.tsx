@@ -2,6 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -26,6 +27,7 @@ function readTokenParam(value: string | string[] | undefined): string {
 }
 
 export default function ResetPasswordScreen() {
+  const { t } = useTranslation();
   const params = useLocalSearchParams<{ token?: string }>();
   const tokenFromLink = readTokenParam(params.token);
   const [reset, setReset] = useState(false);
@@ -59,11 +61,11 @@ export default function ResetPasswordScreen() {
   if (reset) {
     return (
       <StateView
-        title="Password reset"
-        description="Your password has been changed. You can now sign in with the new password."
+        title={t('authentication:reset.doneTitle')}
+        description={t('authentication:reset.doneDescription')}
       >
         <Link href="/login" style={styles.link}>
-          Go to sign in
+          {t('common:actions.goToSignIn')}
         </Link>
       </StateView>
     );
@@ -81,10 +83,10 @@ export default function ResetPasswordScreen() {
         <ThemedView style={styles.card}>
           <View>
             <ThemedText type="subtitle" style={styles.title}>
-              Reset password
+              {t('authentication:reset.title')}
             </ThemedText>
             <ThemedText themeColor="textSecondary" type="small">
-              Choose a new password for your account.
+              {t('authentication:reset.description')}
             </ThemedText>
           </View>
 
@@ -98,14 +100,14 @@ export default function ResetPasswordScreen() {
                 name="token"
                 render={({ field: { onChange, onBlur, value }, fieldState }) => (
                   <TextField
-                    label="Reset token"
+                    label={t('authentication:reset.token')}
                     value={value}
                     onChangeText={onChange}
                     onBlur={onBlur}
                     error={fieldState.error?.message}
                     autoCapitalize="none"
                     autoCorrect={false}
-                    placeholder="From the reset email"
+                    placeholder={t('authentication:reset.tokenPlaceholder')}
                   />
                 )}
               />
@@ -115,7 +117,7 @@ export default function ResetPasswordScreen() {
               name="password"
               render={({ field: { onChange, onBlur, value }, fieldState }) => (
                 <TextField
-                  label="New password"
+                  label={t('authentication:reset.newPassword')}
                   value={value}
                   onChangeText={onChange}
                   onBlur={onBlur}
@@ -131,7 +133,7 @@ export default function ResetPasswordScreen() {
               name="confirmPassword"
               render={({ field: { onChange, onBlur, value }, fieldState }) => (
                 <TextField
-                  label="Confirm new password"
+                  label={t('authentication:reset.confirmPassword')}
                   value={value}
                   onChangeText={onChange}
                   onBlur={onBlur}
@@ -146,13 +148,13 @@ export default function ResetPasswordScreen() {
           </View>
 
           <Button
-            label="Reset password"
+            label={t('authentication:reset.submit')}
             onPress={() => void onSubmit()}
             loading={isSubmitting}
           />
 
           <Link href="/login" style={styles.link}>
-            Back to sign in
+            {t('common:actions.backToSignIn')}
           </Link>
         </ThemedView>
       </ScrollView>

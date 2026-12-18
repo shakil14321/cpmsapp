@@ -1,4 +1,5 @@
 import { View, StyleSheet } from 'react-native';
+import { useTranslation } from 'react-i18next';
 
 import { Card } from '@/components/ui/card';
 import { ThemedText } from '@/components/themed-text';
@@ -6,7 +7,8 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useTargetsReport } from '@/features/reports/hooks';
 import type { ReportDateWindow } from '@/features/reports/types';
-import { formatNumber } from '@/lib/utils/format';
+import { enumLabel } from '@/i18n/labels';
+import { formatDate, formatNumber } from '@/lib/utils/format';
 
 export interface WeeklyTargetsProps {
   /** Restrict the list to one employee; omit to show every target in scope. */
@@ -28,6 +30,7 @@ export interface WeeklyTargetsProps {
  * anything but real credits and the target itself.
  */
 export function WeeklyTargets({ employeeId, window, rangeName }: WeeklyTargetsProps) {
+  const { t } = useTranslation();
   const theme = useTheme();
   const report = useTargetsReport({
     limit: 50,
@@ -35,13 +38,13 @@ export function WeeklyTargets({ employeeId, window, rangeName }: WeeklyTargetsPr
     ...window,
   });
   const windowed = Boolean(window?.start_date || window?.end_date);
-  const rangeLabel = rangeName ?? 'this range';
+  const rangeLabel = rangeName ?? t('dashboard:weeklyTargets.thisRange');
 
   if (report.isPending) {
     return (
       <Card style={styles.card}>
         <ThemedText type="small" themeColor="textSecondary">
-          Loading targets…
+          {t('dashboard:weeklyTargets.loading')}
         </ThemedText>
       </Card>
     );
@@ -83,10 +86,10 @@ export function WeeklyTargets({ employeeId, window, rangeName }: WeeklyTargetsPr
   return (
     <Card style={styles.card}>
       <View style={styles.header}>
-        <ThemedText type="smallBold">Targets</ThemedText>
+        <ThemedText type="smallBold">{t('dashboard:weeklyTargets.title')}</ThemedText>
         {windowed ? (
           <ThemedText type="small" themeColor="textSecondary">
-            {rangeName ?? 'Selected range'}
+            {rangeName ?? t('dashboard:weeklyTargets.selectedRange')}
           </ThemedText>
         ) : null}
       </View>
@@ -94,7 +97,7 @@ export function WeeklyTargets({ employeeId, window, rangeName }: WeeklyTargetsPr
             {dailyRows.length > 0 ? (
         <View style={styles.dailyCard}>
           <ThemedText type="smallBold" style={{ fontSize: 14, marginBottom: Spacing.half }}>
-            Daily targets
+            {t('dashboard:weeklyTargets.daily')}
           </ThemedText>
           {dailyRows.map((row) => {
             const rangePercent = row.target_count
@@ -110,7 +113,7 @@ export function WeeklyTargets({ employeeId, window, rangeName }: WeeklyTargetsPr
                     {row.employee.full_name}
                   </ThemedText>
                   <ThemedText type="small" themeColor="textSecondary">
-                    {row.department} · {row.period_type} · {row.start_date} – {row.end_date}
+                    {enumLabel('department', row.department)} · {enumLabel('period', row.period_type)} · {formatDate(row.start_date)} – {formatDate(row.end_date)}
                   </ThemedText>
                 </View>
                 <View style={styles.progress}>
@@ -133,19 +136,28 @@ export function WeeklyTargets({ employeeId, window, rangeName }: WeeklyTargetsPr
                   {windowed ? (
                     <>
                       <ThemedText type="smallBold">
-                        {formatNumber(row.achieved_in_window)} /{' '}
-                        {formatNumber(row.target_count)} in {rangeLabel} (
-                        {rangePercent}%)
+                        {t('dashboard:weeklyTargets.inRange', {
+                          achieved: formatNumber(row.achieved_in_window),
+                          target: formatNumber(row.target_count),
+                          range: rangeLabel,
+                          percent: formatNumber(rangePercent),
+                        })}
                       </ThemedText>
                       <ThemedText type="small" themeColor="textSecondary">
-                        Whole period: {formatNumber(row.achieved)} /{' '}
-                        {formatNumber(row.target_count)} ({periodPercent}%)
+                        {t('dashboard:weeklyTargets.wholePeriod', {
+                          achieved: formatNumber(row.achieved),
+                          target: formatNumber(row.target_count),
+                          percent: formatNumber(periodPercent),
+                        })}
                       </ThemedText>
                     </>
                   ) : (
                     <ThemedText type="small" themeColor="textSecondary">
-                      {formatNumber(row.achieved)} / {formatNumber(row.target_count)} (
-                        {periodPercent}%)
+                      {t('dashboard:weeklyTargets.periodProgress', {
+                        achieved: formatNumber(row.achieved),
+                        target: formatNumber(row.target_count),
+                        percent: formatNumber(periodPercent),
+                      })}
                     </ThemedText>
                   )}
                 </View>
@@ -158,7 +170,7 @@ export function WeeklyTargets({ employeeId, window, rangeName }: WeeklyTargetsPr
             {weeklyRows.length > 0 ? (
         <View style={styles.weeklyCard}>
           <ThemedText type="smallBold" style={{ fontSize: 14, marginBottom: Spacing.half }}>
-            Weekly targets
+            {t('dashboard:weeklyTargets.weekly')}
           </ThemedText>
           {weeklyRows.map((row) => {
             const rangePercent = row.target_count
@@ -174,7 +186,7 @@ export function WeeklyTargets({ employeeId, window, rangeName }: WeeklyTargetsPr
                     {row.employee.full_name}
                   </ThemedText>
                   <ThemedText type="small" themeColor="textSecondary">
-                    {row.department} · {row.period_type} · {row.start_date} – {row.end_date}
+                    {enumLabel('department', row.department)} · {enumLabel('period', row.period_type)} · {formatDate(row.start_date)} – {formatDate(row.end_date)}
                   </ThemedText>
                 </View>
                 <View style={styles.progress}>
@@ -197,19 +209,28 @@ export function WeeklyTargets({ employeeId, window, rangeName }: WeeklyTargetsPr
                   {windowed ? (
                     <>
                       <ThemedText type="smallBold">
-                        {formatNumber(row.achieved_in_window)} /{' '}
-                        {formatNumber(row.target_count)} in {rangeLabel} (
-                        {rangePercent}%)
+                        {t('dashboard:weeklyTargets.inRange', {
+                          achieved: formatNumber(row.achieved_in_window),
+                          target: formatNumber(row.target_count),
+                          range: rangeLabel,
+                          percent: formatNumber(rangePercent),
+                        })}
                       </ThemedText>
                       <ThemedText type="small" themeColor="textSecondary">
-                        Whole period: {formatNumber(row.achieved)} /{' '}
-                        {formatNumber(row.target_count)} ({periodPercent}%)
+                        {t('dashboard:weeklyTargets.wholePeriod', {
+                          achieved: formatNumber(row.achieved),
+                          target: formatNumber(row.target_count),
+                          percent: formatNumber(periodPercent),
+                        })}
                       </ThemedText>
                     </>
                   ) : (
                     <ThemedText type="small" themeColor="textSecondary">
-                      {formatNumber(row.achieved)} / {formatNumber(row.target_count)} (
-                        {periodPercent}%)
+                      {t('dashboard:weeklyTargets.periodProgress', {
+                        achieved: formatNumber(row.achieved),
+                        target: formatNumber(row.target_count),
+                        percent: formatNumber(periodPercent),
+                      })}
                     </ThemedText>
                   )}
                 </View>
@@ -222,7 +243,7 @@ export function WeeklyTargets({ employeeId, window, rangeName }: WeeklyTargetsPr
             {monthlyRows.length > 0 ? (
         <View style={styles.monthlyCard}>
           <ThemedText type="smallBold" style={{ fontSize: 14, marginBottom: Spacing.half }}>
-            Monthly targets
+            {t('dashboard:weeklyTargets.monthly')}
           </ThemedText>
           {monthlyRows.map((row) => {
             const rangePercent = row.target_count
@@ -238,7 +259,7 @@ export function WeeklyTargets({ employeeId, window, rangeName }: WeeklyTargetsPr
                     {row.employee.full_name}
                   </ThemedText>
                   <ThemedText type="small" themeColor="textSecondary">
-                    {row.department} · {row.period_type} · {row.start_date} – {row.end_date}
+                    {enumLabel('department', row.department)} · {enumLabel('period', row.period_type)} · {formatDate(row.start_date)} – {formatDate(row.end_date)}
                   </ThemedText>
                 </View>
                 <View style={styles.progress}>
@@ -261,19 +282,28 @@ export function WeeklyTargets({ employeeId, window, rangeName }: WeeklyTargetsPr
                   {windowed ? (
                     <>
                       <ThemedText type="smallBold">
-                        {formatNumber(row.achieved_in_window)} /{' '}
-                        {formatNumber(row.target_count)} in {rangeLabel} (
-                        {rangePercent}%)
+                        {t('dashboard:weeklyTargets.inRange', {
+                          achieved: formatNumber(row.achieved_in_window),
+                          target: formatNumber(row.target_count),
+                          range: rangeLabel,
+                          percent: formatNumber(rangePercent),
+                        })}
                       </ThemedText>
                       <ThemedText type="small" themeColor="textSecondary">
-                        Whole period: {formatNumber(row.achieved)} /{' '}
-                        {formatNumber(row.target_count)} ({periodPercent}%)
+                        {t('dashboard:weeklyTargets.wholePeriod', {
+                          achieved: formatNumber(row.achieved),
+                          target: formatNumber(row.target_count),
+                          percent: formatNumber(periodPercent),
+                        })}
                       </ThemedText>
                     </>
                   ) : (
                     <ThemedText type="small" themeColor="textSecondary">
-                      {formatNumber(row.achieved)} / {formatNumber(row.target_count)} (
-                        {periodPercent}%)
+                      {t('dashboard:weeklyTargets.periodProgress', {
+                        achieved: formatNumber(row.achieved),
+                        target: formatNumber(row.target_count),
+                        percent: formatNumber(periodPercent),
+                      })}
                     </ThemedText>
                   )}
                 </View>

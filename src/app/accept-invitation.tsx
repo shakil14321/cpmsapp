@@ -2,6 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -19,6 +20,7 @@ import { TextField } from '@/components/ui/text-field';
 import { Spacing } from '@/constants/theme';
 import { authApi } from '@/features/auth/api';
 import { acceptInvitationSchema } from '@/features/auth/schemas';
+import i18n from '@/i18n';
 import { applyApiError } from '@/lib/utils/form-errors';
 import { z } from 'zod';
 
@@ -28,7 +30,7 @@ function readTokenParam(value: string | string[] | undefined): string {
 
 /** Invitation form: password rules + a token that may come from the link. */
 const acceptFormSchema = acceptInvitationSchema.extend({
-  token: z.string().trim().min(1, 'Enter the invitation token.'),
+  token: z.string().trim().min(1, i18n.t('validation:invitationTokenRequired')),
 });
 
 type AcceptFormInput = z.infer<typeof acceptFormSchema>;
@@ -39,6 +41,7 @@ type AcceptFormInput = z.infer<typeof acceptFormSchema>;
  * in normally.
  */
 export default function AcceptInvitationScreen() {
+  const { t } = useTranslation();
   const params = useLocalSearchParams<{ token?: string }>();
   const tokenFromLink = readTokenParam(params.token);
   const [accepted, setAccepted] = useState(false);
@@ -72,11 +75,11 @@ export default function AcceptInvitationScreen() {
   if (accepted) {
     return (
       <StateView
-        title="Invitation accepted"
-        description="Your account is ready. Sign in with the password you just set."
+        title={t('authentication:accept.acceptedTitle')}
+        description={t('authentication:accept.acceptedDescription')}
       >
         <Link href="/login" style={styles.link}>
-          Go to sign in
+          {t('common:actions.goToSignIn')}
         </Link>
       </StateView>
     );
@@ -94,10 +97,10 @@ export default function AcceptInvitationScreen() {
         <ThemedView style={styles.card}>
           <View>
             <ThemedText type="subtitle" style={styles.title}>
-              Accept invitation
+              {t('authentication:accept.title')}
             </ThemedText>
             <ThemedText themeColor="textSecondary" type="small">
-              Set a password to activate your POMS account.
+              {t('authentication:accept.description')}
             </ThemedText>
           </View>
 
@@ -110,14 +113,14 @@ export default function AcceptInvitationScreen() {
                 name="token"
                 render={({ field: { onChange, onBlur, value }, fieldState }) => (
                   <TextField
-                    label="Invitation token"
+                    label={t('authentication:accept.token')}
                     value={value}
                     onChangeText={onChange}
                     onBlur={onBlur}
                     error={fieldState.error?.message}
                     autoCapitalize="none"
                     autoCorrect={false}
-                    placeholder="From the invitation email"
+                    placeholder={t('authentication:accept.tokenPlaceholder')}
                   />
                 )}
               />
@@ -127,7 +130,7 @@ export default function AcceptInvitationScreen() {
               name="password"
               render={({ field: { onChange, onBlur, value }, fieldState }) => (
                 <TextField
-                  label="Password"
+                  label={t('authentication:accept.password')}
                   value={value}
                   onChangeText={onChange}
                   onBlur={onBlur}
@@ -143,7 +146,7 @@ export default function AcceptInvitationScreen() {
               name="confirmPassword"
               render={({ field: { onChange, onBlur, value }, fieldState }) => (
                 <TextField
-                  label="Confirm password"
+                  label={t('authentication:accept.confirmPassword')}
                   value={value}
                   onChangeText={onChange}
                   onBlur={onBlur}
@@ -158,7 +161,7 @@ export default function AcceptInvitationScreen() {
           </View>
 
           <Button
-            label="Activate account"
+            label={t('authentication:accept.submit')}
             onPress={() => void onSubmit()}
             loading={isSubmitting}
           />

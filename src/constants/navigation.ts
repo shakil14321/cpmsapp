@@ -12,9 +12,11 @@
  * usability affordance only — the backend re-checks every request.
  *
  * An entry exists here only when its route exists in `src/app`. The route
- * integrity test proves that, so the client can never advertise a dead link
- * (the Phase 1 debt ledger for invitations / audit / system settings is gone;
- * those screens are not routed yet).
+ * integrity test proves that, so the client can never advertise a dead link.
+ *
+ * `label` / `description` keep the English text (tests and fallbacks);
+ * `labelKey` / `descriptionKey` point at the translation resources, which is
+ * what the UI renders.
  */
 import type { Href } from 'expo-router';
 
@@ -22,18 +24,22 @@ import type { NavIconName } from '@/components/navigation/icons';
 
 export interface NavItem {
   label: string;
+  /** Translation key, e.g. `navigation:items.tasks`. */
+  labelKey: string;
   /** App route (Expo Router path). */
   to: Href;
   /** Visible when the user holds any of these permissions; empty = everyone. */
   permissions: string[];
   /** Short supporting copy used by the More menu. */
   description?: string;
+  descriptionKey?: string;
   icon: NavIconName;
 }
 
 export interface NavSection {
   id: string;
   label: string;
+  labelKey: string;
   items: NavItem[];
 }
 
@@ -41,6 +47,7 @@ export interface NavSection {
 export interface PrimaryTab {
   name: 'index' | 'orders' | 'production' | 'targets' | 'more';
   label: string;
+  labelKey: string;
   to: Href;
   icon: NavIconName;
   permissions: string[];
@@ -56,6 +63,7 @@ export const PRIMARY_TABS: PrimaryTab[] = [
   {
     name: 'index',
     label: 'Home',
+    labelKey: 'navigation:tabs.home',
     to: '/',
     icon: 'home',
     permissions: [],
@@ -63,6 +71,7 @@ export const PRIMARY_TABS: PrimaryTab[] = [
   {
     name: 'orders',
     label: 'Orders',
+    labelKey: 'navigation:tabs.orders',
     to: '/orders',
     icon: 'orders',
     permissions: ['orders.view_order'],
@@ -70,6 +79,7 @@ export const PRIMARY_TABS: PrimaryTab[] = [
   {
     name: 'production',
     label: 'My work',
+    labelKey: 'navigation:tabs.myWork',
     to: '/production',
     icon: 'work',
     permissions: ['production.update_status'],
@@ -77,6 +87,7 @@ export const PRIMARY_TABS: PrimaryTab[] = [
   {
     name: 'targets',
     label: 'Targets',
+    labelKey: 'navigation:tabs.targets',
     to: '/targets',
     icon: 'targets',
     permissions: ['targets.view_targets'],
@@ -84,6 +95,7 @@ export const PRIMARY_TABS: PrimaryTab[] = [
   {
     name: 'more',
     label: 'More',
+    labelKey: 'navigation:tabs.more',
     to: '/more',
     icon: 'more',
     permissions: [],
@@ -95,19 +107,24 @@ export const MORE_SECTIONS: NavSection[] = [
   {
     id: 'work',
     label: 'Work',
+    labelKey: 'navigation:sections.work',
     items: [
       {
         label: 'Tasks',
+        labelKey: 'navigation:items.tasks',
         to: '/tasks',
         icon: 'tasks',
         description: 'Order batches and their progress',
+        descriptionKey: 'navigation:descriptions.tasks',
         permissions: ['tasks.view_tasks'],
       },
       {
         label: 'Employees',
+        labelKey: 'navigation:items.employees',
         to: '/employees',
         icon: 'employees',
         description: 'Employee records and profiles',
+        descriptionKey: 'navigation:descriptions.employees',
         permissions: ['employees.view_employee'],
       },
     ],
@@ -115,19 +132,24 @@ export const MORE_SECTIONS: NavSection[] = [
   {
     id: 'insight',
     label: 'Insight',
+    labelKey: 'navigation:sections.insight',
     items: [
       {
         label: 'Reports',
+        labelKey: 'navigation:items.reports',
         to: '/reports',
         icon: 'reports',
         description: 'Production figures and report screens',
+        descriptionKey: 'navigation:descriptions.reports',
         permissions: ['reports.view_reports', 'targets.view_targets'],
       },
       {
         label: 'Holidays',
+        labelKey: 'navigation:items.holidays',
         to: '/holidays',
         icon: 'targets',
         description: 'Holiday calendar and weekly off-day',
+        descriptionKey: 'navigation:descriptions.holidays',
         permissions: ['holidays.view_holidays'],
       },
     ],
@@ -135,26 +157,33 @@ export const MORE_SECTIONS: NavSection[] = [
   {
     id: 'administration',
     label: 'Administration',
+    labelKey: 'navigation:sections.administration',
     items: [
       {
         label: 'Roles',
+        labelKey: 'navigation:items.roles',
         to: '/admin/roles',
         icon: 'roles',
         description: 'Roles and their permissions',
+        descriptionKey: 'navigation:descriptions.roles',
         permissions: ['roles.view_roles'],
       },
       {
         label: 'Permissions',
+        labelKey: 'navigation:items.permissions',
         to: '/admin/permissions',
         icon: 'permissions',
         description: 'Permission catalogue',
+        descriptionKey: 'navigation:descriptions.permissions',
         permissions: ['permissions.view_permissions'],
       },
       {
         label: 'Departments',
+        labelKey: 'navigation:items.departments',
         to: '/admin/departments',
         icon: 'departments',
         description: 'Production departments',
+        descriptionKey: 'navigation:descriptions.departments',
         permissions: ['departments.view_departments'],
       },
     ],
@@ -165,16 +194,20 @@ export const MORE_SECTIONS: NavSection[] = [
 export const ACCOUNT_ITEMS: NavItem[] = [
   {
     label: 'Profile',
+    labelKey: 'navigation:items.profile',
     to: '/profile',
     icon: 'profile',
     description: 'Your details and account security',
+    descriptionKey: 'navigation:descriptions.profile',
     permissions: [],
   },
   {
     label: 'Change password',
+    labelKey: 'navigation:items.changePassword',
     to: '/change-password',
     icon: 'password',
     description: 'Update the password for this account',
+    descriptionKey: 'navigation:descriptions.changePassword',
     permissions: [],
   },
 ];
@@ -221,6 +254,7 @@ export function allNavItems(): NavItem[] {
   return [
     ...PRIMARY_TABS.map((tab) => ({
       label: tab.label,
+      labelKey: tab.labelKey,
       to: tab.to,
       icon: tab.icon,
       permissions: tab.permissions,

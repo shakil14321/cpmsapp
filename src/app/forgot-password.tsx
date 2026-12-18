@@ -2,6 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Link } from 'expo-router';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -25,6 +26,7 @@ import {
 import { applyApiError } from '@/lib/utils/form-errors';
 
 export default function ForgotPasswordScreen() {
+  const { t } = useTranslation();
   const [sent, setSent] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
 
@@ -57,11 +59,11 @@ export default function ForgotPasswordScreen() {
   if (sent) {
     return (
       <StateView
-        title="Check your email"
-        description="If an account exists for that address, a password reset link is on its way. The link expires after a short time."
+        title={t('authentication:forgot.sentTitle')}
+        description={t('authentication:forgot.sentDescription')}
       >
         <Link href="/login" style={styles.link}>
-          Back to sign in
+          {t('common:actions.backToSignIn')}
         </Link>
       </StateView>
     );
@@ -79,10 +81,10 @@ export default function ForgotPasswordScreen() {
         <ThemedView style={styles.card}>
           <View>
             <ThemedText type="subtitle" style={styles.title}>
-              Forgot password
+              {t('authentication:forgot.title')}
             </ThemedText>
             <ThemedText themeColor="textSecondary" type="small">
-              Enter your email address and we’ll send you a reset link.
+              {t('authentication:forgot.description')}
             </ThemedText>
           </View>
 
@@ -93,7 +95,7 @@ export default function ForgotPasswordScreen() {
             name="email"
             render={({ field: { onChange, onBlur, value }, fieldState }) => (
               <TextField
-                label="Email address"
+                label={t('authentication:forgot.email')}
                 value={value}
                 onChangeText={onChange}
                 onBlur={onBlur}
@@ -109,13 +111,13 @@ export default function ForgotPasswordScreen() {
           />
 
           <Button
-            label="Send reset link"
+            label={t('authentication:forgot.submit')}
             onPress={() => void onSubmit()}
             loading={isSubmitting}
           />
 
           <Link href="/login" style={styles.link}>
-            Back to sign in
+            {t('common:actions.backToSignIn')}
           </Link>
         </ThemedView>
       </ScrollView>

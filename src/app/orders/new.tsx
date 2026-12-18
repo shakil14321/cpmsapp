@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router, Stack, type Href } from 'expo-router';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
   Alert,
@@ -38,25 +39,7 @@ import type { CreationMode, UploadFile } from '@/features/orders/types';
 import { useTheme } from '@/hooks/use-theme';
 import { errorMessage } from '@/lib/api/errors';
 import type { DepartmentCode } from '@/lib/api/types';
-
-const MODES: { value: CreationMode; label: string; description: string }[] = [
-  {
-    value: 'single',
-    label: 'Single',
-    description: 'One image creates one order.',
-  },
-  {
-    value: 'separate',
-    label: 'Separate',
-    description:
-      'Each image becomes its own order. All of them are grouped under one task.',
-  },
-  {
-    value: 'combined',
-    label: 'Combined',
-    description: 'Every image you attach belongs to a single order.',
-  },
-];
+import { formatNumber } from '@/lib/utils/format';
 
 interface DraftImage {
   key: string;
@@ -93,13 +76,14 @@ function ModeChip({
   active: boolean;
   onPress: () => void;
 }) {
+  const { t } = useTranslation();
   const theme = useTheme();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityState={{ selected: active }}
-      accessibilityLabel={`${label} mode`}
+      accessibilityLabel={t('orders:createPage.mobile.modeA11y', { label })}
       style={[
         styles.modeChip,
         {
@@ -140,6 +124,7 @@ function AssigneePicker({
   loadFailed: boolean;
   onChange: (employeeId: string) => void;
 }) {
+  const { t } = useTranslation();
   const theme = useTheme();
   const [open, setOpen] = useState(false);
   const selected = options.find((employee) => employee.id === value) ?? null;
@@ -152,7 +137,9 @@ function AssigneePicker({
       <Pressable
         onPress={() => setOpen(true)}
         accessibilityRole="button"
-        accessibilityLabel={`Select ${label.toLowerCase()}`}
+        accessibilityLabel={t('orders:createPage.mobile.selectA11y', {
+          label,
+        })}
         style={[
           styles.select,
           { backgroundColor: theme.backgroundElement, borderColor: theme.backgroundSelected },
@@ -161,7 +148,7 @@ function AssigneePicker({
         <ThemedText type="small" themeColor={selected ? 'text' : 'textSecondary'} numberOfLines={1}>
           {selected
             ? `${selected.full_name} · ${selected.employee_code}`
-            : 'Select an employee'}
+            : t('orders:createPage.mobile.selectEmployee')}
         </ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
           ▾
@@ -177,7 +164,10 @@ function AssigneePicker({
         <View style={styles.modalBackdrop}>
           <View style={[styles.modalSheet, { backgroundColor: theme.background }]}>
             <ThemedText type="smallBold">
-              {label} · {department === 'CUTTING' ? 'Cutting' : 'Operator'}
+              {label} ·{' '}
+              {department === 'CUTTING'
+                ? t('common:labels.cutting')
+                : t('common:labels.operator')}
             </ThemedText>
 
             {isLoading ? (
@@ -186,12 +176,11 @@ function AssigneePicker({
               </View>
             ) : loadFailed ? (
               <ThemedText type="small" themeColor="textSecondary">
-                Your account cannot list employees, so assignees cannot be
-                chosen here.
+                {t('orders:createPage.mobile.cannotListEmployees')}
               </ThemedText>
             ) : options.length === 0 ? (
               <ThemedText type="small" themeColor="textSecondary">
-                No active employee is a member of this department.
+                {t('orders:createPage.mobile.noDepartmentMembers')}
               </ThemedText>
             ) : (
               <ScrollView style={styles.modalList}>
@@ -203,7 +192,10 @@ function AssigneePicker({
                       setOpen(false);
                     }}
                     accessibilityRole="button"
-                    accessibilityLabel={`Assign ${employee.full_name}`}
+                    accessibilityLabel={t(
+                      'orders:createPage.mobile.assignA11y',
+                      { name: employee.full_name },
+                    )}
                     style={[
                       styles.optionRow,
                       employee.id === value && styles.optionRowSelected,
@@ -219,7 +211,7 @@ function AssigneePicker({
             )}
 
             <Button
-              label="Close"
+              label={t('common:actions.close')}
               variant="secondary"
               onPress={() => setOpen(false)}
             />
@@ -239,8 +231,26 @@ function AssigneePicker({
  * generated card are all produced server-side; the form only collects input.
  */
 export default function NewOrderScreen() {
+  const { t } = useTranslation();
   const theme = useTheme();
   const { can } = useSession();
+  const modes: { value: CreationMode; label: string; description: string }[] = [
+    {
+      value: 'single',
+      label: t('orders:createPage.mobile.modeSingle'),
+      description: t('orders:createPage.mobile.modeSingleDescription'),
+    },
+    {
+      value: 'separate',
+      label: t('orders:createPage.mobile.modeSeparate'),
+      description: t('orders:createPage.mobile.modeSeparateDescription'),
+    },
+    {
+      value: 'combined',
+      label: t('orders:createPage.mobile.modeCombined'),
+      description: t('orders:createPage.mobile.modeCombinedDescription'),
+    },
+  ];
 
   const [mode, setMode] = useState<CreationMode>('single');
   const [baseNumber, setBaseNumber] = useState('');
@@ -306,8 +316,10 @@ export default function NewOrderScreen() {
     const remaining = MAX_ORDER_IMAGES - images.length;
     if (remaining <= 0) {
       Alert.alert(
-        'Image limit reached',
-        `One submission can include at most ${MAX_ORDER_IMAGES} images.`,
+        t('orders:createPage.mobile.imageLimitTitle'),
+        t('orders:createPage.mobile.imageLimitBody', {
+          max: formatNumber(MAX_ORDER_IMAGES),
+        }),
       );
       return;
     }
@@ -315,8 +327,8 @@ export default function NewOrderScreen() {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
       Alert.alert(
-        'Permission required',
-        'Allow photo access so order card images can be attached.',
+        t('orders:createPage.mobile.permissionTitle'),
+        t('orders:createPage.mobile.permissionBody'),
       );
       return;
     }
@@ -344,7 +356,7 @@ export default function NewOrderScreen() {
     }
 
     if (accepted.length === 0) {
-      setFormError(rejection ?? 'The selected images could not be used.');
+      setFormError(rejection ?? t('orders:createPage.mobile.unusableImages'));
       return;
     }
 
@@ -366,11 +378,11 @@ export default function NewOrderScreen() {
     setFormError(null);
     const base = baseNumber.trim();
     if (!base || images.length === 0) {
-      setFormError('Enter an order number and attach at least one image first.');
+      setFormError(t('orders:createPage.mobile.enterNumberAndImage'));
       return;
     }
     if (!cuttingManId || !operatorId) {
-      setFormError('Select both a cutting man and an operator to preview the card.');
+      setFormError(t('orders:createPage.mobile.selectBothToPreview'));
       return;
     }
     preview.mutate(
@@ -396,21 +408,21 @@ export default function NewOrderScreen() {
 
     const base = baseNumber.trim();
     if (!base) {
-      setFormError('Order number is required.');
+      setFormError(t('validation:orderNumberRequired'));
       return;
     }
     if (base.length > ORDER_NUMBER_MAX_LENGTH || !ORDER_NUMBER_PATTERN.test(base)) {
       setFormError(
-        'Use letters, digits, spaces, hyphens or underscores, starting with a letter or digit (max 64 characters).',
+        `${t('validation:orderNumberPattern')} ${t('orders:details.orderNumberMax')}`,
       );
       return;
     }
     if (images.length === 0) {
-      setFormError('Attach at least one order card image.');
+      setFormError(t('orders:createPage.mobile.attachImage'));
       return;
     }
     if (!cuttingManId || !operatorId) {
-      setFormError('Select both a cutting man and an operator.');
+      setFormError(t('orders:createPage.mobile.selectBoth'));
       return;
     }
 
@@ -447,7 +459,7 @@ export default function NewOrderScreen() {
     }
 
     if (Object.keys(issues).length > 0) {
-      setFormError('Fix the highlighted order numbers.');
+      setFormError(t('orders:createPage.mobile.fixNumbers'));
       return;
     }
 
@@ -468,16 +480,22 @@ export default function NewOrderScreen() {
               .map((failure) => `${failure.order_number}: ${failure.detail}`)
               .join('\n');
             Alert.alert(
-              `${created} of ${created + failed} orders created`,
+              t('orders:createPage.mobile.partialTitle', {
+                created: formatNumber(created),
+                total: formatNumber(created + failed),
+              }),
               detail,
-              [{ text: 'OK', onPress: leaveForm }],
+              [{ text: t('common:actions.ok'), onPress: leaveForm }],
             );
             return;
           }
           Alert.alert(
-            'Orders created',
-            `${created} order${created === 1 ? '' : 's'} created.`,
-            [{ text: 'OK', onPress: leaveForm }],
+            t('orders:createPage.mobile.createdTitle'),
+            t('orders:createPage.mobile.createdBody', {
+              count: created,
+              formatted: formatNumber(created),
+            }),
+            [{ text: t('common:actions.ok'), onPress: leaveForm }],
           );
         },
         onError: (error) => setFormError(errorMessage(error)),
@@ -490,12 +508,12 @@ export default function NewOrderScreen() {
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
     >
-      <Stack.Screen options={{ title: 'New order' }} />
+      <Stack.Screen options={{ title: t('navigation:screenTitles.newOrder') }} />
 
       <Card style={styles.card}>
-        <ThemedText type="smallBold">Creation mode</ThemedText>
+        <ThemedText type="smallBold">{t('orders:createPage.modeTitle')}</ThemedText>
         <View style={styles.modeRow}>
-          {MODES.map((option) => (
+          {modes.map((option) => (
             <ModeChip
               key={option.value}
               label={option.label}
@@ -505,14 +523,20 @@ export default function NewOrderScreen() {
           ))}
         </View>
         <ThemedText type="small" themeColor="textSecondary">
-          {MODES.find((option) => option.value === mode)?.description}
+          {modes.find((option) => option.value === mode)?.description}
         </ThemedText>
       </Card>
 
       <Card style={styles.card}>
-        <ThemedText type="smallBold">Order number</ThemedText>
+        <ThemedText type="smallBold">
+          {t('orders:createPage.orderNumber')}
+        </ThemedText>
         <TextField
-          label={mode === 'separate' ? 'Base order number' : 'Order number'}
+          label={
+            mode === 'separate'
+              ? t('orders:createPage.mobile.baseOrderNumber')
+              : t('orders:createPage.orderNumber')
+          }
           value={baseNumber}
           onChangeText={setBaseNumber}
           placeholder="ORD-1024"
@@ -521,8 +545,7 @@ export default function NewOrderScreen() {
         />
         {mode === 'separate' ? (
           <ThemedText type="small" themeColor="textSecondary">
-            Later images get a numeric suffix automatically. You can edit each
-            number below.
+            {t('orders:createPage.mobile.baseNumberHint')}
           </ThemedText>
         ) : null}
       </Card>
@@ -530,14 +553,22 @@ export default function NewOrderScreen() {
       <Card style={styles.card}>
         <View style={styles.cardHeader}>
           <View style={styles.cardTitles}>
-            <ThemedText type="smallBold">Card images</ThemedText>
+            <ThemedText type="smallBold">
+              {t('orders:createPage.mobile.cardImagesTitle')}
+            </ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
-              JPG, PNG or WebP up to 10 MB. {images.length}/
-              {MAX_ORDER_IMAGES} attached.
+              {t('orders:createPage.mobile.cardImagesHint', {
+                count: formatNumber(images.length),
+                max: formatNumber(MAX_ORDER_IMAGES),
+              })}
             </ThemedText>
           </View>
           <Button
-            label={images.length === 0 ? 'Add' : 'Add more'}
+            label={
+              images.length === 0
+                ? t('orders:createPage.mobile.add')
+                : t('orders:createPage.mobile.addMore')
+            }
             variant="secondary"
             onPress={() => void pickImages()}
           />
@@ -545,8 +576,7 @@ export default function NewOrderScreen() {
 
         {images.length === 0 ? (
           <ThemedText type="small" themeColor="textSecondary">
-            No images attached yet. The server renders the order card from the
-            original image you attach.
+            {t('orders:createPage.mobile.noImages')}
           </ThemedText>
         ) : (
           images.map((image, index) => (
@@ -556,12 +586,18 @@ export default function NewOrderScreen() {
                   source={{ uri: image.asset.uri }}
                   style={styles.thumb}
                   contentFit="cover"
-                  accessibilityLabel={`Selected image ${index + 1}`}
+                  accessibilityLabel={t(
+                    'orders:createPage.mobile.selectedImageA11y',
+                    { index: formatNumber(index + 1) },
+                  )}
                 />
                 <Pressable
                   onPress={() => removeImage(index)}
                   accessibilityRole="button"
-                  accessibilityLabel={`Remove image ${index + 1}`}
+                  accessibilityLabel={t(
+                    'orders:createPage.mobile.removeImageA11y',
+                    { index: formatNumber(index + 1) },
+                  )}
                   hitSlop={8}
                   style={[styles.removeButton, { backgroundColor: theme.background }]}
                 >
@@ -574,7 +610,9 @@ export default function NewOrderScreen() {
               {mode === 'separate' ? (
                 <View style={styles.imageNumber}>
                   <TextField
-                    label={`Order number ${index + 1}`}
+                    label={t('orders:createPage.mobile.numberLabel', {
+                      index: formatNumber(index + 1),
+                    })}
                     value={numbers[index] ?? ''}
                     onChangeText={(value) => updateNumber(index, value)}
                     error={submitted ? issues[index] : undefined}
@@ -589,7 +627,10 @@ export default function NewOrderScreen() {
                   numberOfLines={1}
                   style={styles.imageName}
                 >
-                  {image.asset.fileName ?? `Image ${index + 1}`}
+                  {image.asset.fileName ??
+                    t('orders:details.imageLabel', {
+                      index: formatNumber(index + 1),
+                    })}
                 </ThemedText>
               )}
             </View>
@@ -598,11 +639,13 @@ export default function NewOrderScreen() {
       </Card>
 
       <Card style={styles.card}>
-        <ThemedText type="smallBold">Assignees</ThemedText>
+        <ThemedText type="smallBold">
+          {t('orders:createPage.mobile.assigneesTitle')}
+        </ThemedText>
         {canViewEmployees ? (
           <>
             <AssigneePicker
-              label="Cutting man"
+              label={t('orders:assignDialog.cuttingLabel')}
               department="CUTTING"
               value={cuttingManId}
               options={cuttingOptions.data ?? []}
@@ -611,7 +654,7 @@ export default function NewOrderScreen() {
               onChange={setCuttingManId}
             />
             <AssigneePicker
-              label="Operator"
+              label={t('orders:assignDialog.operatorLabel')}
               department="OPERATOR"
               value={operatorId}
               options={operatorOptions.data ?? []}
@@ -622,17 +665,18 @@ export default function NewOrderScreen() {
           </>
         ) : (
           <ThemedText type="small" themeColor="textSecondary">
-            Creating an order requires choosing its assignees, which needs the
-            employee list. Your account cannot read employees, so this form
-            cannot be completed. Ask an administrator to grant
-            {' '}
+            {t('orders:createPage.mobile.noEmployeeAccessStart')}{' '}
             <ThemedText type="smallBold">employees.view_employee</ThemedText>.
           </ThemedText>
         )}
       </Card>
 
       <Button
-        label={preview.isPending ? 'Rendering preview…' : 'Preview card'}
+        label={
+          preview.isPending
+            ? t('orders:createPage.generatingPreview')
+            : t('orders:createPage.mobile.previewCard')
+        }
         variant="secondary"
         loading={preview.isPending}
         disabled={preview.isPending || images.length === 0 || !canViewEmployees}
@@ -650,10 +694,17 @@ export default function NewOrderScreen() {
       <Button
         label={
           pending
-            ? 'Creating…'
+            ? t('orders:createPage.creatingCombined')
             : mode === 'separate'
-              ? `Create ${images.length || ''} order${images.length === 1 ? '' : 's'}`.trim()
-              : 'Create order'
+              ? t('orders:createPage.submitSeparate', {
+                  formatted: formatNumber(images.length),
+                })
+              : mode === 'combined' && images.length > 0
+                ? t('orders:createPage.submitCombined', {
+                    count: images.length,
+                    formatted: formatNumber(images.length),
+                  })
+                : t('orders:createPage.submitSingle')
         }
         loading={pending}
         disabled={pending || !canViewEmployees}
@@ -661,9 +712,7 @@ export default function NewOrderScreen() {
       />
 
       <ThemedText type="small" themeColor="textSecondary" style={styles.footnote}>
-        The backend derives each department status, the overall status and the
-        generated card. Numbers already used by an existing order are rejected
-        server-side.
+        {t('orders:createPage.mobile.footnote')}
       </ThemedText>
 
       <Modal
@@ -674,21 +723,24 @@ export default function NewOrderScreen() {
       >
         <View style={styles.modalBackdrop}>
           <View style={[styles.modalSheet, { backgroundColor: theme.background }]}>
-            <ThemedText type="smallBold">Order card preview</ThemedText>
+            <ThemedText type="smallBold">
+              {t('orders:createPage.mobile.cardPreviewTitle')}
+            </ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
-              Rendered by the server from the first attached image. Nothing has
-              been created yet.
+              {t('orders:createPage.mobile.cardPreviewDescription')}
             </ThemedText>
             {previewUri ? (
               <Image
                 source={{ uri: previewUri }}
                 style={styles.previewImage}
                 contentFit="contain"
-                accessibilityLabel="Generated order card preview"
+                accessibilityLabel={t(
+                  'orders:createPage.mobile.cardPreviewA11y',
+                )}
               />
             ) : null}
             <Button
-              label="Close preview"
+              label={t('orders:createPage.mobile.closePreview')}
               variant="secondary"
               onPress={() => setPreviewOpen(false)}
             />

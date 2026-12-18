@@ -1,5 +1,6 @@
 import { router, Stack, useLocalSearchParams, type Href } from 'expo-router';
 import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 
 import { LoadingView, StateView } from '@/components/feedback/screen-states';
@@ -32,12 +33,6 @@ import { formatDate, formatNumber } from '@/lib/utils/format';
 const PAGE_SIZE = 20;
 
 /** The three figures the dashboard's employee card shows, as list filters. */
-const BUCKETS: { value: OrderStatusBucket; label: string }[] = [
-  { value: 'assigned', label: 'Assigned' },
-  { value: 'completed', label: 'Completed' },
-  { value: 'pending', label: 'Pending' },
-];
-
 /** Route params may arrive as arrays; take the first value. */
 function firstParam(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
@@ -51,10 +46,13 @@ function asRange(value: string | undefined): DateRange {
 }
 
 function OrderRow({ order }: { order: Order }) {
+  const { t } = useTranslation();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Open order ${order.order_number}`}
+      accessibilityLabel={t('orders:openOrder', {
+        number: order.order_number,
+      })}
       onPress={() => router.push(`/orders/${order.id}` as Href)}
       style={({ pressed }) => pressed && styles.pressed}
     >
@@ -66,19 +64,21 @@ function OrderRow({ order }: { order: Order }) {
           <OverallStatusBadge status={order.overall_status} />
         </View>
         <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-          Cutting: {order.cutting_man?.full_name ?? 'Unassigned'} · Operator:{' '}
-          {order.operator?.full_name ?? 'Unassigned'}
+          {t('orders:employeeOrders.assigneesLine', {
+            cutting: order.cutting_man?.full_name ?? t('orders:details.unassigned'),
+            operator: order.operator?.full_name ?? t('orders:details.unassigned'),
+          })}
         </ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
           {formatDate(order.created_at)}
         </ThemedText>
         <View style={styles.statusRow}>
           <ThemedText type="small" themeColor="textSecondary">
-            Cutting
+            {t('common:labels.cutting')}
           </ThemedText>
           <ProductionStatusBadge status={order.cutting_status} />
           <ThemedText type="small" themeColor="textSecondary">
-            Operator
+            {t('common:labels.operator')}
           </ThemedText>
           <ProductionStatusBadge status={order.operator_status} />
         </View>
@@ -97,11 +97,19 @@ function OrderRow({ order }: { order: Order }) {
  * here match the card for the same window.
  */
 function EmployeeOrders() {
+  const { t } = useTranslation();
   const params = useLocalSearchParams<{ employeeId?: string; range?: string }>();
+  const buckets: { value: OrderStatusBucket; label: string }[] = [
+    { value: 'assigned', label: t('orders:employeeOrders.bucketAssigned') },
+    { value: 'completed', label: t('orders:employeeOrders.bucketCompleted') },
+    { value: 'pending', label: t('orders:employeeOrders.bucketPending') },
+  ];
   const employeeId = firstParam(params.employeeId);
   const rangeParam = firstParam(params.range);
 
   const [bucket, setBucket] = useState<OrderStatusBucket>('assigned');
+  const bucketLabel =
+    buckets.find((entry) => entry.value === bucket)?.label ?? bucket;
   // The dashboard passes its active window, so the list opens on the same
   // range the card was counting; the caller can then pick another preset.
   const [range, setRange] = useState<DateRange>(() => asRange(rangeParam));
@@ -128,7 +136,7 @@ function EmployeeOrders() {
   const orders = query.data?.results ?? [];
   const count = query.data?.count ?? 0;
   const totalPages = Math.max(1, Math.ceil(count / PAGE_SIZE));
-  const title = employee.data?.full_name ?? 'Employee orders';
+  const title = employee.data?.full_name ?? t('navigation:screenTitles.employeeOrders');
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -145,8 +153,8 @@ function EmployeeOrders() {
 
       <View style={styles.filters}>
         <ChoiceRow
-          label="Status"
-          options={BUCKETS}
+          label={t('common:labels.status')}
+          options={buckets}
           value={bucket}
           onChange={(next) => {
             setBucket(next);
@@ -162,20 +170,23 @@ function EmployeeOrders() {
           isUpdating={query.isFetching}
         />
         <ThemedText type="small" themeColor="textSecondary">
-          {rangeLabel(range)} · {formatNumber(count)}{' '}
-          {count === 1 ? 'order' : 'orders'}
+          {rangeLabel(range)} ·{' '}
+          {t('orders:orderCount', {
+            count,
+            formattedCount: formatNumber(count),
+          })}
         </ThemedText>
       </View>
 
       {query.isPending ? (
-        <LoadingView label="Loading orders…" />
+        <LoadingView label={t('orders:loading')} />
       ) : query.isError ? (
         <StateView
-          title="Could not load orders"
+          title={t('orders:errorTitle')}
           description={errorMessage(query.error)}
         >
           <Button
-            label="Retry"
+            label={t('common:actions.retry')}
             variant="secondary"
             onPress={() => void query.refetch()}
             style={styles.retry}
@@ -193,8 +204,11 @@ function EmployeeOrders() {
           ListEmptyComponent={
             <View style={styles.empty}>
               <StateView
-                title="No orders in this range"
-                description={`No ${bucket} orders for this employee in ${rangeLabel(range)}.`}
+                title={t('orders:employeeOrders.emptyTitle')}
+                description={t('orders:employeeOrders.emptyDescription', {
+                  bucket: bucketLabel,
+                  range: rangeLabel(range),
+                })}
               />
             </View>
           }
@@ -202,17 +216,20 @@ function EmployeeOrders() {
             count > PAGE_SIZE ? (
               <View style={styles.pagination}>
                 <Button
-                  label="Previous"
+                  label={t('common:actions.previous')}
                   variant="secondary"
                   disabled={page <= 1 || query.isFetching}
                   onPress={() => setPage((current) => Math.max(1, current - 1))}
                   style={styles.pageButton}
                 />
                 <ThemedText type="small" themeColor="textSecondary">
-                  Page {page} of {totalPages}
+                  {t('common:states.pageOf', {
+                    page: formatNumber(page),
+                    total: formatNumber(totalPages),
+                  })}
                 </ThemedText>
                 <Button
-                  label="Next"
+                  label={t('common:actions.next')}
                   variant="secondary"
                   disabled={!query.data?.next || query.isFetching}
                   onPress={() => setPage((current) => current + 1)}

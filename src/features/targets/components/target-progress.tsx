@@ -1,8 +1,9 @@
+import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Accents, Spacing } from '@/constants/theme';
-import { formatNumber } from '@/lib/utils/format';
+import { formatNumber, formatPercent } from '@/lib/utils/format';
 
 /**
  * Achievement bar for one target.
@@ -18,6 +19,7 @@ export function TargetProgress({
   achieved: number;
   target: number;
 }) {
+  const { t } = useTranslation();
   const percent =
     target > 0 ? Math.round((Math.min(achieved, target) / target) * 100) : 0;
   const reached = target > 0 && achieved >= target;
@@ -27,14 +29,17 @@ export function TargetProgress({
       style={styles.container}
       accessibilityRole="progressbar"
       accessibilityValue={{ min: 0, max: target, now: Math.min(achieved, target) }}
-      accessibilityLabel={`${achieved} of ${target} completed`}
+      accessibilityLabel={t('targets:progress.a11y', {
+        achieved: formatNumber(achieved),
+        target: formatNumber(target),
+      })}
     >
       <View style={styles.labels}>
         <ThemedText type="smallBold">
           {formatNumber(achieved)} / {formatNumber(target)}
         </ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
-          {percent}%
+          {formatPercent(percent)}
         </ThemedText>
       </View>
       <View style={styles.track}>

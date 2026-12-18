@@ -1,5 +1,6 @@
 /** Date helpers for the target form. Periods are calendar-based on the server. */
 
+import i18n from '@/i18n';
 import type { PeriodType } from '@/lib/api/types';
 import { formatDate, formatNumber } from '@/lib/utils/format';
 
@@ -39,24 +40,38 @@ export function describeConfigurationSchedule(
 ): ConfigurationScheduleSummary {
   const currentParts: string[] = [];
   if (configuration.daily_started && configuration.active_daily_target !== null) {
-    currentParts.push(`Daily ${formatNumber(configuration.active_daily_target)}`);
+    currentParts.push(
+      i18n.t('targets:schedule.daily', {
+        value: formatNumber(configuration.active_daily_target),
+      }),
+    );
   }
   if (
     configuration.weekly_started &&
     configuration.active_weekly_target !== null
   ) {
-    currentParts.push(`Weekly ${formatNumber(configuration.active_weekly_target)}`);
+    currentParts.push(
+      i18n.t('targets:schedule.weekly', {
+        value: formatNumber(configuration.active_weekly_target),
+      }),
+    );
   }
 
   const initialParts: string[] = [];
   if (!configuration.daily_started) {
     initialParts.push(
-      `Daily ${formatNumber(configuration.daily_target)} starts ${formatDate(configuration.daily_periods_from)}`,
+      i18n.t('targets:schedule.dailyStarts', {
+        value: formatNumber(configuration.daily_target),
+        date: formatDate(configuration.daily_periods_from),
+      }),
     );
   }
   if (!configuration.weekly_started) {
     initialParts.push(
-      `Weekly ${formatNumber(configuration.weekly_target)} starts ${formatDate(configuration.weekly_periods_from)}`,
+      i18n.t('targets:schedule.weeklyStarts', {
+        value: formatNumber(configuration.weekly_target),
+        date: formatDate(configuration.weekly_periods_from),
+      }),
     );
   }
 
@@ -65,27 +80,41 @@ export function describeConfigurationSchedule(
     const nextVal =
       configuration.pending_daily_target ?? configuration.daily_target;
     pendingParts.push(
-      `Daily → ${formatNumber(nextVal)} on ${formatDate(configuration.next_daily_effective)}`,
+      i18n.t('targets:schedule.dailyChange', {
+        value: formatNumber(nextVal),
+        date: formatDate(configuration.next_daily_effective),
+      }),
     );
   }
   if (configuration.next_weekly_effective) {
     const nextVal =
       configuration.pending_weekly_target ?? configuration.weekly_target;
     pendingParts.push(
-      `Weekly → ${formatNumber(nextVal)} on ${formatDate(configuration.next_weekly_effective)}`,
+      i18n.t('targets:schedule.weeklyChange', {
+        value: formatNumber(nextVal),
+        date: formatDate(configuration.next_weekly_effective),
+      }),
     );
   }
 
   return {
     currentLine:
       currentParts.length > 0
-        ? `Current: ${currentParts.join(' · ')}`
-        : 'Current: Not started yet',
+        ? i18n.t('targets:schedule.current', {
+            values: currentParts.join(' · '),
+          })
+        : i18n.t('targets:schedule.currentNotStarted'),
     initialStartLine:
-      initialParts.length > 0 ? `Starts: ${initialParts.join(' · ')}` : null,
+      initialParts.length > 0
+        ? i18n.t('targets:schedule.starts', {
+            values: initialParts.join(' · '),
+          })
+        : null,
     pendingUpdateLine:
       pendingParts.length > 0
-        ? `Pending update: ${pendingParts.join(' · ')}`
+        ? i18n.t('targets:schedule.pendingUpdate', {
+            values: pendingParts.join(' · '),
+          })
         : null,
   };
 }

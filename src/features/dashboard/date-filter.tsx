@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -6,15 +7,13 @@ import { OptionSheet } from '@/components/ui/option-sheet';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
-import { rangeLabel } from './date-range';
-
 export type DateRange = 'today' | '7d' | '15d' | '30d';
 
-export const DATE_RANGES: { value: DateRange; label: string }[] = [
-  { value: 'today', label: 'Today' },
-  { value: '7d', label: 'Last 7 Days' },
-  { value: '15d', label: 'Last 15 Days' },
-  { value: '30d', label: 'Last 30 Days' },
+export const DATE_RANGES: { value: DateRange; label: string; labelKey: string }[] = [
+  { value: 'today', label: 'Today', labelKey: 'dashboard:ranges.today' },
+  { value: '7d', label: 'Last 7 Days', labelKey: 'dashboard:ranges.7d' },
+  { value: '15d', label: 'Last 15 Days', labelKey: 'dashboard:ranges.15d' },
+  { value: '30d', label: 'Last 30 Days', labelKey: 'dashboard:ranges.30d' },
 ];
 
 export interface DateFilterProps {
@@ -26,17 +25,18 @@ export interface DateFilterProps {
 
 /**
  * Date-window selector: one pill showing the active range that opens the shared
- * bottom sheet with every option and the exact dates each one resolves to.
+ * bottom sheet with every option.
  *
  * Changing the range refetches the dashboard and production reports for orders
  * created inside that window.
  */
 export function DateFilter({ value, onChange, isUpdating = false }: DateFilterProps) {
+  const { t } = useTranslation();
   const theme = useTheme();
   const [open, setOpen] = useState(false);
 
   const selected = DATE_RANGES.find((range) => range.value === value) ?? DATE_RANGES[0];
-  const today = new Date();
+  const selectedLabel = t(selected.labelKey);
 
   return (
     <View style={styles.container}>
@@ -44,7 +44,7 @@ export function DateFilter({ value, onChange, isUpdating = false }: DateFilterPr
         testID="date-filter-trigger"
         onPress={() => setOpen(true)}
         accessibilityRole="button"
-        accessibilityLabel={`Date range: ${selected.label}`}
+        accessibilityLabel={t('dashboard:dateRangeLabel', { label: selectedLabel })}
         accessibilityState={{ expanded: open }}
         style={({ pressed }) => [
           styles.trigger,
@@ -53,7 +53,7 @@ export function DateFilter({ value, onChange, isUpdating = false }: DateFilterPr
         ]}
       >
         <ThemedText type="smallBold" style={{ color: theme.colors.onAccent }}>
-          {selected.label}
+          {selectedLabel}
         </ThemedText>
         <ThemedText
           style={[styles.chevron, { color: theme.colors.onAccent }]}
@@ -66,16 +66,16 @@ export function DateFilter({ value, onChange, isUpdating = false }: DateFilterPr
 
       {isUpdating ? (
         <ThemedText type="small" themeColor="textSecondary">
-          Updating…
+          {t('common:actions.updating')}
         </ThemedText>
       ) : null}
 
       <OptionSheet
         visible={open}
-        title="Date range"
+        title={t('dashboard:dateRange')}
         options={DATE_RANGES.map((range) => ({
           value: range.value,
-          label: range.label,
+          label: t(range.labelKey),
         }))}
         onSelect={(next) => {
           onChange(next as DateRange);

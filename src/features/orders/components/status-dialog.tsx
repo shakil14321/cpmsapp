@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Alert, StyleSheet } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -7,16 +8,12 @@ import { ChoiceRow } from '@/components/ui/choice-row';
 import { ModalSheet } from '@/components/ui/modal-sheet';
 import { TextArea } from '@/components/ui/text-area';
 import { useSession } from '@/features/auth/session';
+import { enumLabel } from '@/i18n/labels';
 import type { DepartmentCode, ProductionStatus } from '@/lib/api/types';
 import { errorSummary } from '@/lib/api/errors';
 
 import { useUpdateOrderStatus } from '../hooks';
 import type { Order } from '../types';
-
-const STATUSES: { value: ProductionStatus; label: string }[] = [
-  { value: 'PENDING', label: 'Pending' },
-  { value: 'COMPLETED', label: 'Completed' },
-];
 
 type StatusUpdateDialogProps = {
   visible: boolean;
@@ -43,6 +40,11 @@ function StatusUpdateDialogBody({
   order,
   department,
 }: StatusUpdateDialogProps) {
+  const { t } = useTranslation();
+  const statuses: { value: ProductionStatus; label: string }[] = [
+    { value: 'PENDING', label: enumLabel('production', 'PENDING') },
+    { value: 'COMPLETED', label: enumLabel('production', 'COMPLETED') },
+  ];
   const mutation = useUpdateOrderStatus(order.id);
   const { hasScope } = useSession();
   const current =
@@ -57,14 +59,18 @@ function StatusUpdateDialogBody({
     : department === 'OPERATOR' &&
         order.cutting_status !== 'COMPLETED' &&
         status === 'COMPLETED'
-      ? 'Cutting is still pending. Operator work can only be completed after cutting is completed.'
+      ? t('orders:statusDialog.operatorBlocked')
       : department === 'CUTTING' &&
           order.operator_status === 'COMPLETED' &&
           status === 'PENDING'
-        ? 'The operator already completed this order, so cutting cannot return to pending.'
+        ? t('orders:statusDialog.cuttingBlocked')
         : null;
 
-  const label = department === 'CUTTING' ? 'Cutting' : 'Operator';
+  const label =
+    department === 'CUTTING'
+      ? t('orders:statusDialog.mobile.cuttingShort')
+      : t('orders:statusDialog.mobile.operatorShort');
+  const statusLabel = enumLabel('production', status);
 
   const submit = () => {
     setError(null);
@@ -78,10 +84,15 @@ function StatusUpdateDialogBody({
         onSuccess: () => {
           onClose();
           Alert.alert(
-            status === current ? 'Status unchanged' : 'Status updated',
             status === current
-              ? 'The request was an accepted no-op; no history row or credit was created.'
-              : `${label} status set to ${status.toLowerCase()}.`,
+              ? t('orders:statusDialog.mobile.unchangedTitle')
+              : t('orders:statusDialog.mobile.updatedTitle'),
+            status === current
+              ? t('orders:statusDialog.mobile.unchangedBody')
+              : t('orders:statusDialog.mobile.updatedBody', {
+                  department: label,
+                  status: statusLabel,
+                }),
           );
         },
         onError: (caught) => setError(errorSummary(caught)),
@@ -92,8 +103,15 @@ function StatusUpdateDialogBody({
   return (
     <ModalSheet
       visible={visible}
-      title={`Update ${label.toLowerCase()} status`}
-      description={`Order ${order.order_number}. Current status: ${current.toLowerCase()}. The overall status is recalculated by the server.`}
+      title={
+        department === 'CUTTING'
+          ? t('orders:statusDialog.cuttingTitle')
+          : t('orders:statusDialog.operatorTitle')
+      }
+      description={t('orders:statusDialog.description', {
+        number: order.order_number,
+        status: enumLabel('production', current),
+      })}
       onClose={onClose}
       footer={
         <>
@@ -107,7 +125,11 @@ function StatusUpdateDialogBody({
             </ThemedText>
           ) : null}
           <Button
-            label={mutation.isPending ? 'Saving…' : 'Update status'}
+            label={
+              mutation.isPending
+                ? t('orders:details.saving')
+                : t('orders:statusDialog.submit')
+            }
             loading={mutation.isPending}
             disabled={mutation.isPending || Boolean(blockedReason)}
             onPress={submit}
@@ -116,20 +138,19 @@ function StatusUpdateDialogBody({
       }
     >
       <ChoiceRow
-        label="New status"
-        options={STATUSES}
+        label={t('orders:statusDialog.newStatus')}
+        options={statuses}
         value={status}
         onChange={setStatus}
       />
       <ThemedText type="small" themeColor="textSecondary">
-        Completing this department credits the employee currently assigned to it,
-        once per target period.
+        {t('orders:statusDialog.creditsHint')}
       </ThemedText>
       <TextArea
-        label="Note (optional)"
+        label={t('orders:statusDialog.noteLabel')}
         value={note}
         onChangeText={setNote}
-        placeholder="Add context for the status history…"
+        placeholder={t('orders:statusDialog.notePlaceholder')}
         maxLength={1000}
       />
     </ModalSheet>
