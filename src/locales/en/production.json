@@ -21,6 +21,7 @@
   },
   "selectOrder": "Select order {{number}}",
   "openOrder": "Open order {{number}}",
+  "orderCardA11y": "Order card for {{number}}",
   "includeInBulk": "Include in bulk action",
   "updated": "Updated {{date}}",
   "selectAllAssignments": "Select all assignments on this page",

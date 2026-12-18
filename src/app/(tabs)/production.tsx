@@ -12,6 +12,7 @@ import {
 import { LoadingView, StateView } from '@/components/feedback/screen-states';
 import { RequirePermission } from '@/components/guards/require-permission';
 import { ScreenHeader } from '@/components/layout/screen-header';
+import { AuthenticatedImage } from '@/components/shared/authenticated-image';
 import {
   OverallStatusBadge,
   ProductionStatusBadge,
@@ -21,6 +22,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Spacing } from '@/constants/theme';
 import { useSession } from '@/features/auth/session';
+import { useTheme } from '@/hooks/use-theme';
 import { BulkActionsDialog } from '@/features/orders/components/bulk-actions-dialog';
 import { CompleteButton } from '@/features/orders/components/complete-button';
 import { useOrders } from '@/features/orders/hooks';
@@ -126,22 +128,29 @@ function AssignmentCard({
   selectable: boolean;
 }) {
   const { t } = useTranslation();
+  const theme = useTheme();
   const departments = myDepartments(order, userId);
+  const image = order.generated_image ?? order.original_image;
 
   return (
     <Card style={styles.card}>
-      {selectable ? (
-        <View style={styles.selectRow}>
-          <SelectBox
-            checked={selected}
-            onPress={onToggle}
-            label={t('production:selectOrder', { number: order.order_number })}
-          />
-          <ThemedText type="small" themeColor="textSecondary">
-            {t('production:includeInBulk')}
-          </ThemedText>
-        </View>
-      ) : null}
+      <View style={styles.imageWrap}>
+        <AuthenticatedImage
+          src={image}
+          version={order.updated_at}
+          style={styles.thumb}
+          accessibilityLabel={t('production:orderCardA11y', { number: order.order_number })}
+        />
+        {selectable ? (
+          <View style={[styles.checkOverlay, { backgroundColor: theme.colors.surface }]}>
+            <SelectBox
+              checked={selected}
+              onPress={onToggle}
+              label={t('production:selectOrder', { number: order.order_number })}
+            />
+          </View>
+        ) : null}
+      </View>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t('production:openOrder', { number: order.order_number })}
@@ -630,7 +639,22 @@ const styles = StyleSheet.create({
   },
   card: {
     padding: Spacing.three,
-    gap: Spacing.two,
+    gap: Spacing.three,
+  },
+  imageWrap: {
+    position: 'relative',
+  },
+  thumb: {
+    width: '100%',
+    height: 168,
+    borderRadius: Spacing.three,
+  },
+  checkOverlay: {
+    position: 'absolute',
+    top: Spacing.two,
+    left: Spacing.two,
+    borderRadius: Spacing.two,
+    padding: Spacing.one,
   },
   cardHeader: {
     flexDirection: 'row',

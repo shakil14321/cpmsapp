@@ -114,7 +114,7 @@ function SelectionCheck({
   );
 }
 
-/** One order row: thumbnail, assignments, derived statuses and selection. */
+/** One order card: full-width image, details block and a round open button. */
 function OrderRow({
   order,
   selected,
@@ -127,32 +127,37 @@ function OrderRow({
   selectable: boolean;
 }) {
   const { t } = useTranslation();
+  const theme = useTheme();
   const image = order.generated_image ?? order.original_image;
+  const open = () => router.push(`/orders/${order.id}` as Href);
 
   return (
     <View style={styles.rowWrapper}>
       <Card style={styles.row}>
-        {selectable ? (
-          <View style={styles.checkColumn}>
-            <SelectionCheck
-              checked={selected}
-              onPress={onToggle}
-              label={t('orders:selectOrder', { number: order.order_number })}
-            />
-          </View>
-        ) : null}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('orders:openOrder', { number: order.order_number })}
-          onPress={() => router.push(`/orders/${order.id}` as Href)}
-          style={({ pressed }) => [styles.rowBodyPressable, pressed && styles.pressed]}
-        >
+        <View style={styles.imageWrap}>
           <AuthenticatedImage
             src={image}
             version={order.updated_at}
             style={styles.thumb}
             accessibilityLabel={t('orders:orderCardA11y', { number: order.order_number })}
           />
+          {selectable ? (
+            <View style={[styles.checkOverlay, { backgroundColor: theme.colors.surface }]}>
+              <SelectionCheck
+                checked={selected}
+                onPress={onToggle}
+                label={t('orders:selectOrder', { number: order.order_number })}
+              />
+            </View>
+          ) : null}
+        </View>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('orders:openOrder', { number: order.order_number })}
+          onPress={open}
+          style={({ pressed }) => [styles.rowBodyPressable, pressed && styles.pressed]}
+        >
           <View style={styles.rowBody}>
             <View style={styles.rowHeader}>
               <ThemedText type="smallBold" numberOfLines={1} style={styles.rowNumber}>
@@ -718,23 +723,28 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
+    gap: Spacing.three,
     padding: Spacing.three,
   },
-  checkColumn: {
-    paddingRight: Spacing.one,
-  },
-  rowBodyPressable: {
-    flex: 1,
-    flexDirection: 'row',
-    gap: Spacing.three,
+  imageWrap: {
+    position: 'relative',
   },
   thumb: {
-    width: 72,
-    height: 72,
+    width: '100%',
+    height: 168,
+    borderRadius: Spacing.three,
+  },
+  checkOverlay: {
+    position: 'absolute',
+    top: Spacing.two,
+    left: Spacing.two,
     borderRadius: Spacing.two,
+    padding: Spacing.one,
+  },
+  rowBodyPressable: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
   },
   rowBody: {
     flex: 1,
@@ -745,6 +755,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: Spacing.two,
+    marginBottom: Spacing.half,
   },
   rowNumber: {
     flex: 1,

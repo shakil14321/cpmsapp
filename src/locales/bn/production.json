@@ -21,6 +21,7 @@
   },
   "selectOrder": "{{number}} অর্ডার নির্বাচন করুন",
   "openOrder": "{{number}} অর্ডার খুলুন",
+  "orderCardA11y": "{{number}}-এর অর্ডার কার্ড",
   "includeInBulk": "সামষ্টিক কাজে অন্তর্ভুক্ত করুন",
   "updated": "হালনাগাদ {{date}}",
   "selectAllAssignments": "এই পাতার সব দায়িত্ব বণ্টন নির্বাচন করুন",
