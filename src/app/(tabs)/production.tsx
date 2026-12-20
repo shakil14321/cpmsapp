@@ -21,6 +21,7 @@ import {
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Dropdown } from '@/components/ui/dropdown';
 import { Spacing } from '@/constants/theme';
 import { useSession } from '@/features/auth/session';
 import { useTheme } from '@/hooks/use-theme';
@@ -191,35 +192,6 @@ function SelectBox({
   );
 }
 
-function ScopeChip({
-  label,
-  active,
-  onPress,
-}: {
-  label: string;
-  active: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityState={{ selected: active }}
-      accessibilityLabel={label}
-      style={[styles.scopeChip, active && styles.scopeChipActive]}
-    >
-      <ThemedText
-        type="small"
-        themeColor={active ? 'text' : 'textSecondary'}
-        numberOfLines={1}
-        style={styles.chipText}
-      >
-        {label}
-      </ThemedText>
-    </Pressable>
-  );
-}
-
 /** One assigned order with a completion control per department owned by the user. */
 function AssignmentCard({
   order,
@@ -280,7 +252,7 @@ function AssignmentCard({
       {departments.map((department) => (
         <View key={department} style={styles.departmentRow}>
           <View style={styles.departmentInfo}>
-            <ThemedText type="small" themeColor="textSecondary">
+            <ThemedText type="small" style={styles.departmentName}>
               {enumLabel('department', department)}
             </ThemedText>
             <ProductionStatusBadge status={departmentStatus(order, department)} />
@@ -314,7 +286,7 @@ function MyWorkQueue({
   const { t } = useTranslation();
   const { can } = useSession();
   const [scope, setScope] = useState<WorkScope>('active');
-  const [period, setPeriod] = useState<PeriodKey>('7');
+  const [period, setPeriod] = useState<PeriodKey>('today');
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [bulkMode, setBulkMode] = useState<'status' | 'assign' | null>(null);
@@ -384,6 +356,41 @@ function MyWorkQueue({
 
   return (
     <>
+    <View style={styles.filterBar}>
+      <View style={styles.filterItem}>
+        <Dropdown
+          label={t('production:filters.status')}
+          options={[
+            { value: 'active', label: t('production:scope.active') },
+            { value: 'all', label: t('production:scope.all') },
+          ]}
+          value={scope}
+          onChange={(next) => {
+            if (next === 'active' || next === 'all') {
+              setScope(next);
+              setPage(1);
+            }
+          }}
+        />
+      </View>
+      <View style={styles.filterItem}>
+        <Dropdown
+          label={t('production:filters.period')}
+          options={PERIODS.map((entry) => ({
+            value: entry.value,
+            label: t(entry.labelKey),
+          }))}
+          value={period}
+          onChange={(next) => {
+            const match = PERIODS.find((entry) => entry.value === next);
+            if (match) {
+              setPeriod(match.value);
+              setPage(1);
+            }
+          }}
+        />
+      </View>
+    </View>
     <FlatList
       data={visible}
       keyExtractor={(order) => order.id}
@@ -421,36 +428,6 @@ function MyWorkQueue({
                 pendingLabel={t('production:kpi.pending')}
               />
             </View>
-          </View>
-
-          <View style={styles.periodRow}>
-            <ScopeChip
-              label={t('production:scope.active')}
-              active={scope === 'active'}
-              onPress={() => {
-                setScope('active');
-                setPage(1);
-              }}
-            />
-            <ScopeChip
-              label={t('production:scope.all')}
-              active={scope === 'all'}
-              onPress={() => {
-                setScope('all');
-                setPage(1);
-              }}
-            />
-            {PERIODS.map((entry) => (
-              <ScopeChip
-                key={entry.value}
-                label={t(entry.labelKey)}
-                active={period === entry.value}
-                onPress={() => {
-                  setPeriod(entry.value);
-                  setPage(1);
-                }}
-              />
-            ))}
           </View>
 
           {selectable ? (
@@ -610,11 +587,10 @@ function MyWork() {
             {departmentLabels.length > 0 ? (
               <ThemedText
                 type="small"
-                themeColor="textSecondary"
                 numberOfLines={1}
                 style={styles.headerDepartments}
               >
-                {t('production:kpi.departments')}: {departmentLabels.join(' · ')}
+                {departmentLabels.join(' · ')}
               </ThemedText>
             ) : null}
             <Pressable
@@ -715,12 +691,20 @@ const styles = StyleSheet.create({
   },
   headerDepartments: {
     flexShrink: 1,
+    color: '#638312',
+    fontSize: 16,
+    fontWeight: '600',
   },
-  periodRow: {
+  filterBar: {
     flexDirection: 'row',
-    flexWrap: 'nowrap',
-    alignItems: 'center',
-    gap: 4,
+    alignItems: 'flex-end',
+    gap: Spacing.two,
+    paddingHorizontal: Spacing.three,
+    paddingTop: Spacing.two,
+    paddingBottom: Spacing.two,
+  },
+  filterItem: {
+    flex: 1,
   },
   kpi: {
     padding: Spacing.three,
@@ -760,19 +744,6 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-  },
-  scopeChip: {
-    flexShrink: 1,
-    paddingHorizontal: 5,
-    paddingVertical: 5,
-    borderRadius: Spacing.four,
-    backgroundColor: 'rgba(128,128,128,0.16)',
-  },
-  chipText: {
-    fontSize: 10,
-  },
-  scopeChipActive: {
-    backgroundColor: 'rgba(60,135,247,0.22)',
   },
   selectBox: {
     width: 24,
@@ -854,6 +825,11 @@ const styles = StyleSheet.create({
   },
   departmentInfo: {
     gap: Spacing.one,
+  },
+  departmentName: {
+    color: '#638312',
+    fontSize: 16,
+    fontWeight: '600',
   },
   empty: {
     flex: 1,

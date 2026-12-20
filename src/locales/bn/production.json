@@ -16,6 +16,10 @@
     "completed": "সম্পন্ন",
     "pending": "অপেক্ষমাণ"
   },
+  "filters": {
+    "status": "অবস্থা",
+    "period": "সময়কাল"
+  },
   "period": {
     "today": "আজ",
     "last7": "শেষ ৭ দিন",

@@ -16,6 +16,10 @@
     "completed": "Completed",
     "pending": "Pending"
   },
+  "filters": {
+    "status": "Status",
+    "period": "Period"
+  },
   "period": {
     "today": "Today",
     "last7": "Last 7 days",
