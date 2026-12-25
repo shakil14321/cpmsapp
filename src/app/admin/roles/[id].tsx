@@ -3,7 +3,6 @@ import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Pressable,
   ScrollView,
   StyleSheet,
   View,
@@ -16,6 +15,7 @@ import { ActiveBadge } from '@/components/shared/status-badge';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
 import { ChoiceRow } from '@/components/ui/choice-row';
 import { ModalSheet } from '@/components/ui/modal-sheet';
 import { TextArea } from '@/components/ui/text-area';
@@ -192,21 +192,17 @@ function PermissionMatrix({ roleId }: { roleId: string }) {
 
   return (
     <View style={styles.stack}>
-      <ThemedText type="small" themeColor="textSecondary">
-        Select each permission the role should grant and choose one scope. An
-        empty selection means the role grants nothing. Only scopes the backend
-        supports for that permission are offered.
-      </ThemedText>
-
       {!canReadCatalogue ? (
-        <ThemedText type="small" style={styles.warning}>
-          Reading the permission catalogue requires permissions.view_permissions.
-          The existing grants are shown below.
+        <ThemedText
+          type="small"
+          style={{ color: theme.colors.tone.warning.fg }}
+        >
+          Reading the catalogue requires permissions.view_permissions.
         </ThemedText>
       ) : null}
 
       <TextField
-        label="Search permissions"
+        label="Search"
         value={query}
         onChangeText={setQuery}
         placeholder="Key or name…"
@@ -216,7 +212,6 @@ function PermissionMatrix({ roleId }: { roleId: string }) {
 
       {modules.length > 0 ? (
         <ChoiceRow
-          label="Module"
           options={[
             { value: '__all', label: 'All modules' },
             ...modules.map((module) => ({ value: module, label: module })),
@@ -226,69 +221,25 @@ function PermissionMatrix({ roleId }: { roleId: string }) {
         />
       ) : null}
 
-      {(role.data?.permissions ?? []).length > 0 ? (
-        <ThemedText type="small" themeColor="textSecondary">
-          Currently granted:{' '}
-          {(role.data?.permissions ?? [])
-            .map((grant) => `${grant.permission.key} (${scopeLabel(grant.scope)})`)
-            .join(', ')}
-        </ThemedText>
-      ) : (
-        <ThemedText type="small" themeColor="textSecondary">
-          This role currently grants no permissions.
-        </ThemedText>
-      )}
-
       {permissions.length === 0 ? (
         <ThemedText type="small" themeColor="textSecondary">
-          {canReadCatalogue
-            ? 'The permission catalogue is empty.'
-            : 'Catalogue unavailable.'}
+          {canReadCatalogue ? 'No permissions available.' : 'Catalogue unavailable.'}
         </ThemedText>
       ) : (
         visible.map((permission) => {
           const entry = current.get(permission.key);
           const checked = Boolean(entry);
+          const noScope = permission.supported_scopes.length === 0;
           return (
-            <View
-              key={permission.id}
-              style={[
-                styles.permissionRow,
-                { backgroundColor: checked ? theme.backgroundSelected : theme.backgroundElement },
-              ]}
-            >
-              <Pressable
-                onPress={() => toggle(permission)}
-                disabled={!canManage}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked, disabled: !canManage }}
-                style={styles.permissionHeader}
-              >
-                <View
-                  style={[
-                    styles.checkbox,
-                    {
-                      borderColor: checked ? '#3C87F7' : theme.backgroundSelected,
-  backgroundColor: checked ? '#3C87F7' : 'transparent',
-                    },
-                  ]}
-                >
-                  {checked ? <ThemedText type="small" style={styles.check}>✓</ThemedText> : null}
-                </View>
-                <View style={styles.permissionText}>
-                  <ThemedText type="smallBold">{permission.name}</ThemedText>
-                  <ThemedText type="small" themeColor="textSecondary">
-                    {permission.key} · {permission.module} / {permission.action}
-                  </ThemedText>
-                  {permission.description ? (
-                    <ThemedText type="small" themeColor="textSecondary">
-                      {permission.description}
-                    </ThemedText>
-                  ) : null}
-                </View>
-              </Pressable>
-
-              {checked && permission.supported_scopes.length > 0 ? (
+            <Card key={permission.id} style={styles.permissionCard} padding="sm">
+              <Checkbox
+                checked={checked}
+                onCheckedChange={() => toggle(permission)}
+                label={permission.name}
+                description={permission.key}
+                disabled={!canManage || (!checked && noScope)}
+              />
+              {checked && !noScope ? (
                 <ChoiceRow
                   label="Scope"
                   options={permission.supported_scopes.map((scope) => ({
@@ -300,18 +251,26 @@ function PermissionMatrix({ roleId }: { roleId: string }) {
                   disabled={!canManage}
                 />
               ) : null}
-              {checked && permission.supported_scopes.length === 0 ? (
-                <ThemedText type="small" style={styles.warning}>
-                  This permission supports no scope; grants will be rejected.
+              {checked && noScope ? (
+                <ThemedText
+                  type="small"
+                  style={{ color: theme.colors.tone.warning.fg }}
+                >
+                  No supported scope; this permission cannot be granted.
                 </ThemedText>
               ) : null}
-            </View>
+            </Card>
           );
         })
       )}
 
       {saveError ? (
-        <ThemedText type="small" style={styles.errorText}>{saveError}</ThemedText>
+        <ThemedText
+          type="small"
+          style={{ color: theme.colors.tone.danger.fg }}
+        >
+          {saveError}
+        </ThemedText>
       ) : null}
 
       {canManage ? (
@@ -323,7 +282,7 @@ function PermissionMatrix({ roleId }: { roleId: string }) {
         />
       ) : (
         <ThemedText type="small" themeColor="textSecondary">
-          Changing role grants requires roles.manage_roles.
+          Editing requires roles.manage_roles.
         </ThemedText>
       )}
     </View>
@@ -346,7 +305,7 @@ function RoleUsers({ roleId }: { roleId: string }) {
   if ((query.data ?? []).length === 0) {
     return (
       <ThemedText type="small" themeColor="textSecondary">
-        No active user holds this role.
+        No users hold this role.
       </ThemedText>
     );
   }
@@ -446,6 +405,7 @@ function RoleSettingsForm({
   role: Role;
   canManage: boolean;
 }) {
+  const theme = useTheme();
   const update = useUpdateRole(role.id);
   const setActive = useSetRoleActive();
   const remove = useDeleteRole();
@@ -477,9 +437,6 @@ function RoleSettingsForm({
   return (
     <View style={styles.stack}>
       <Card style={styles.rowCard}>
-        <ThemedText type="small" themeColor="textSecondary">
-          Code: {role.code} · {role.is_system ? 'System role' : 'Custom role'}
-        </ThemedText>
         <TextField
           label="Name"
           value={name}
@@ -494,7 +451,9 @@ function RoleSettingsForm({
           maxLength={500}
         />
         {error ? (
-          <ThemedText type="small" style={styles.errorText}>{error}</ThemedText>
+          <ThemedText type="small" style={{ color: theme.colors.tone.danger.fg }}>
+            {error}
+          </ThemedText>
         ) : null}
         {canManage ? (
           <Button
@@ -504,17 +463,18 @@ function RoleSettingsForm({
           />
         ) : (
           <ThemedText type="small" themeColor="textSecondary">
-            Editing a role requires roles.manage_roles.
+            Editing requires roles.manage_roles.
           </ThemedText>
         )}
       </Card>
 
       <Card style={styles.rowCard}>
         <ThemedText type="smallBold">Lifecycle</ThemedText>
-        <ThemedText type="small" themeColor="textSecondary">
-          Deactivating stops the role from granting anything without deleting its
-          permissions or history. System roles cannot be deactivated.
-        </ThemedText>
+        {role.is_system ? (
+          <ThemedText type="small" themeColor="textSecondary">
+            System roles are locked.
+          </ThemedText>
+        ) : null}
         <Button
           label={role.is_active ? 'Deactivate role' : 'Activate role'}
           variant={role.is_active ? 'secondary' : 'primary'}
@@ -537,8 +497,7 @@ function RoleSettingsForm({
         />
         {role.assigned_user_count > 0 ? (
           <ThemedText type="small" themeColor="textSecondary">
-            {role.assigned_user_count} user(s) still hold this role. Revoke it
-            from them before deleting.
+            {role.assigned_user_count} user{role.assigned_user_count === 1 ? '' : 's'} still hold this role. Revoke it before deleting.
           </ThemedText>
         ) : null}
       </Card>
@@ -546,7 +505,7 @@ function RoleSettingsForm({
       <ModalSheet
         visible={deleteOpen}
         title="Delete this role?"
-        description="Deleting is permanent. Deactivate the role instead to preserve it for audits."
+        description="This is permanent."
         onClose={() => setDeleteOpen(false)}
         footer={
           <Button
@@ -566,7 +525,7 @@ function RoleSettingsForm({
         }
       >
         <ThemedText type="small">
-          This removes {role.name} and all of its grants.
+          Removes {role.name} and all its grants.
         </ThemedText>
       </ModalSheet>
     </View>
@@ -610,21 +569,21 @@ function RoleDetail({ roleId }: { roleId: string }) {
       <Card style={styles.rowCard}>
         <View style={styles.rowHeader}>
           <View style={styles.rowTitles}>
-            <ThemedText type="subtitle">{role.data.name}</ThemedText>
+            <ThemedText type="smallBold" style={styles.roleTitle} numberOfLines={1}>
+              {role.data.name}
+            </ThemedText>
             <ThemedText type="small" themeColor="textSecondary">
               {role.data.code} · {role.data.is_system ? 'System role' : 'Custom role'}
             </ThemedText>
-            {role.data.description ? (
-              <ThemedText type="small" themeColor="textSecondary">
-                {role.data.description}
-              </ThemedText>
-            ) : null}
+            <ThemedText type="small" themeColor="textSecondary">
+              {role.data.permissions.length} permission
+              {role.data.permissions.length === 1 ? '' : 's'} ·{' '}
+              {role.data.assigned_user_count} user
+              {role.data.assigned_user_count === 1 ? '' : 's'}
+            </ThemedText>
           </View>
           <ActiveBadge active={role.data.is_active} />
         </View>
-        <ThemedText type="small" themeColor="textSecondary">
-          {role.data.permissions.length} permission(s) · {role.data.assigned_user_count} active user(s)
-        </ThemedText>
       </Card>
 
       <ChoiceRow options={TABS} value={tab} onChange={(next) => setTab(next as Tab)} />
@@ -677,38 +636,12 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 2,
   },
-  permissionRow: {
-    padding: Spacing.two,
-    borderRadius: Spacing.two,
+  roleTitle: {
+    fontSize: 20,
+    lineHeight: 26,
+  },
+  permissionCard: {
     gap: Spacing.two,
-  },
-  permissionHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: Spacing.two,
-  },
-  permissionText: {
-    flex: 1,
-    gap: 1,
-  },
-  checkbox: {
-    width: 22,
-    height: 22,
-    borderRadius: 6,
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  check: {
-    color: '#ffffff',
-    fontWeight: '700',
-    lineHeight: 15,
-  },
-  errorText: {
-    color: '#DC2626',
-  },
-  warning: {
-    color: '#B45309',
   },
   retry: {
     marginTop: Spacing.two,
