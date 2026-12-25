@@ -1,15 +1,13 @@
 import { router, Stack, type Href } from 'expo-router';
 import { useMemo, useState } from 'react';
 import {
+  Alert,
   FlatList,
-  Pressable,
   RefreshControl,
   StyleSheet,
   Switch,
   View,
 } from 'react-native';
-
-import { Alert } from 'react-native';
 import { LoadingView, StateView } from '@/components/feedback/screen-states';
 import { RequirePermission } from '@/components/guards/require-permission';
 import { ActiveBadge } from '@/components/shared/status-badge';
@@ -34,30 +32,27 @@ const PAGE_SIZE = 50;
 
 function DepartmentRow({ department }: { department: Department }) {
   return (
-    <Pressable
+    <Card
+      style={styles.row}
       onPress={() => router.push(`/admin/departments/${department.id}` as Href)}
-      accessibilityRole="button"
       accessibilityLabel={`Open department ${department.name}`}
-      style={({ pressed }) => (pressed ? styles.pressed : undefined)}
     >
-      <Card style={styles.row}>
-        <View style={styles.rowHeader}>
-          <View style={styles.rowTitles}>
-            <ThemedText type="smallBold">{department.name}</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              {department.code}
-              {department.is_production ? ' · production' : ''}
-            </ThemedText>
-          </View>
-          <ActiveBadge active={department.is_active} />
-        </View>
-        {department.description ? (
-          <ThemedText type="small" themeColor="textSecondary">
-            {department.description}
+      <View style={styles.rowContent}>
+        <View style={styles.rowTitles}>
+          <ThemedText type="smallBold" numberOfLines={1}>
+            {department.name}
           </ThemedText>
-        ) : null}
-      </Card>
-    </Pressable>
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+            {department.code}
+            {department.is_production ? ' · Production' : ''}
+          </ThemedText>
+        </View>
+        <ActiveBadge active={department.is_active} />
+        <ThemedText type="small" themeColor="textSecondary">
+          ›
+        </ThemedText>
+      </View>
+    </Card>
   );
 }
 
@@ -119,7 +114,7 @@ function DepartmentsAdmin() {
           setCode('');
           setDescription('');
           setIsProduction(false);
-          Alert.alert('Department created', 'Members can now be added.');
+          Alert.alert('Department created');
         },
         onError: (error) => setFormError(errorSummary(error)),
       },
@@ -147,14 +142,13 @@ function DepartmentsAdmin() {
             {query.data ? `${formatNumber(count)} department${count === 1 ? '' : 's'}` : 'Loading…'}
           </ThemedText>
           {canManage ? (
-            <Button label="New department" onPress={() => setCreateOpen(true)} />
+            <Button
+              label="New department"
+              size="sm"
+              onPress={() => setCreateOpen(true)}
+            />
           ) : null}
         </View>
-        <ThemedText type="small" themeColor="textSecondary">
-          Department memberships drive assignment eligibility and DEPARTMENT-scope
-          access. Production departments correspond to the cutting/operator
-          workflow.
-        </ThemedText>
       </View>
 
       {query.isPending ? (
@@ -181,16 +175,11 @@ function DepartmentsAdmin() {
             <View style={styles.empty}>
               <StateView
                 title={debouncedSearch ? 'No departments match' : 'No departments yet'}
-                description={
-                  debouncedSearch
-                    ? 'Try a different name or code.'
-                    : 'Create a department to organize assignment eligibility.'
-                }
               />
             </View>
           }
           ListFooterComponent={
-            count > 0 ? (
+            totalPages > 1 ? (
               <View style={styles.pagination}>
                 <Button
                   label="Previous"
@@ -218,7 +207,6 @@ function DepartmentsAdmin() {
       <ModalSheet
         visible={createOpen}
         title="New department"
-        description="The code is generated from the name when left blank. Production departments map to order workflow departments."
         onClose={() => setCreateOpen(false)}
         footer={
           <>
@@ -238,6 +226,7 @@ function DepartmentsAdmin() {
           label="Code"
           value={code}
           onChangeText={setCode}
+          placeholder="Optional"
           autoCapitalize="characters"
           autoCorrect={false}
         />
@@ -248,12 +237,7 @@ function DepartmentsAdmin() {
           maxLength={500}
         />
         <View style={styles.switchRow}>
-          <View style={styles.rowTitles}>
-            <ThemedText type="smallBold">Production department</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              Production departments are the order workflow departments.
-            </ThemedText>
-          </View>
+          <ThemedText type="small">Production</ThemedText>
           <Switch value={isProduction} onValueChange={setIsProduction} />
         </View>
       </ModalSheet>
@@ -277,7 +261,7 @@ const styles = StyleSheet.create({
   toolbar: {
     paddingHorizontal: Spacing.three,
     paddingTop: Spacing.two,
-    gap: Spacing.one,
+    gap: Spacing.two,
   },
   toolbarRow: {
     flexDirection: 'row',
@@ -293,12 +277,10 @@ const styles = StyleSheet.create({
   },
   row: {
     padding: Spacing.three,
-    gap: Spacing.one,
   },
-  rowHeader: {
+  rowContent: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
+    alignItems: 'center',
     gap: Spacing.two,
   },
   rowTitles: {
@@ -308,7 +290,8 @@ const styles = StyleSheet.create({
   switchRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.three,
+    justifyContent: 'space-between',
+    gap: Spacing.two,
   },
   empty: {
     flex: 1,
@@ -330,8 +313,5 @@ const styles = StyleSheet.create({
   },
   error: {
     color: '#DC2626',
-  },
-  pressed: {
-    opacity: 0.85,
   },
 });
