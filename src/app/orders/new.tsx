@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { ImagePreviewModal } from '@/components/shared/image-preview-modal';
 import * as ImagePicker from 'expo-image-picker';
 import { router, Stack, type Href } from 'expo-router';
 import { useState } from 'react';
@@ -257,6 +258,7 @@ export default function NewOrderScreen() {
   /** Per-image numbers, or null while they still derive from the base. */
   const [rowNumbers, setRowNumbers] = useState<string[] | null>(null);
   const [images, setImages] = useState<DraftImage[]>([]);
+  const [viewerUri, setViewerUri] = useState<string | null>(null);
   const [cuttingManId, setCuttingManId] = useState<string | null>(null);
   const [operatorId, setOperatorId] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -582,15 +584,20 @@ export default function NewOrderScreen() {
           images.map((image, index) => (
             <View key={image.key} style={styles.imageRow}>
               <View>
-                <Image
-                  source={{ uri: image.asset.uri }}
-                  style={styles.thumb}
-                  contentFit="cover"
+                <Pressable
+                  onPress={() => setViewerUri(image.asset.uri)}
+                  accessibilityRole="button"
                   accessibilityLabel={t(
                     'orders:createPage.mobile.selectedImageA11y',
                     { index: formatNumber(index + 1) },
                   )}
-                />
+                >
+                  <Image
+                    source={{ uri: image.asset.uri }}
+                    style={styles.thumb}
+                    contentFit="cover"
+                  />
+                </Pressable>
                 <Pressable
                   onPress={() => removeImage(index)}
                   accessibilityRole="button"
@@ -730,14 +737,19 @@ export default function NewOrderScreen() {
               {t('orders:createPage.mobile.cardPreviewDescription')}
             </ThemedText>
             {previewUri ? (
-              <Image
-                source={{ uri: previewUri }}
-                style={styles.previewImage}
-                contentFit="contain"
+              <Pressable
+                onPress={() => setViewerUri(previewUri)}
+                accessibilityRole="button"
                 accessibilityLabel={t(
                   'orders:createPage.mobile.cardPreviewA11y',
                 )}
-              />
+              >
+                <Image
+                  source={{ uri: previewUri }}
+                  style={styles.previewImage}
+                  contentFit="contain"
+                />
+              </Pressable>
             ) : null}
             <Button
               label={t('orders:createPage.mobile.closePreview')}
@@ -747,6 +759,11 @@ export default function NewOrderScreen() {
           </View>
         </View>
       </Modal>
+      <ImagePreviewModal
+        visible={!!viewerUri}
+        uri={viewerUri}
+        onClose={() => setViewerUri(null)}
+      />
     </ScrollView>
   );
 }

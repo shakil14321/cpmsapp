@@ -44,7 +44,17 @@
           "photosPermission": "Allow POMS Mobile to access your photos so you can attach order images."
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Allow POMS Mobile to access your photos so you can attach order images.",
+          "savePhotosPermission": "Allow POMS Mobile to save order images to your gallery.",
+          "granularPermissions": [
+            "photo"
+          ]
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

@@ -348,7 +348,7 @@
     "saveChanges": "Save changes",
     "mobile": {
       "couldNotSaveImage": "Could not save image",
-      "downloadedFile": "Downloaded {{filename}}",
+      "downloadedFile": "Saved {{filename}} to your gallery.",
       "permissionTitle": "Permission required",
       "permissionBody": "Allow photo access to manage order images.",
       "imageReplacedTitle": "Image replaced",

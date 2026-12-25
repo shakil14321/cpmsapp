@@ -10,6 +10,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
+import { ImagePreviewModal } from '@/components/shared/image-preview-modal';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -120,6 +121,7 @@ export function AuthenticatedImage({
   });
   // Bumped by the retry action; it is the only thing that re-runs the effect.
   const [attempt, setAttempt] = useState(0);
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   useEffect(() => {
     if (!requestUrl) return;
@@ -217,22 +219,37 @@ export function AuthenticatedImage({
   }
 
   return (
-    <Image
-      source={{ uri: current.uri }}
-      accessibilityLabel={accessibilityLabel}
-      contentFit={contentFit}
-      transition={150}
-      onError={() => {
-        if (__DEV__) {
-          console.warn('[media] image could not be decoded', requestUrl);
-        }
-        setState({
-          url: requestUrl,
-          value: { status: 'failed', failure: { kind: 'decode', status: null } },
-        });
-      }}
-      style={style}
-    />
+    <>
+      <Pressable
+        onPress={() => setPreviewOpen(true)}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        style={style}
+      >
+        <Image
+          source={{ uri: current.uri }}
+          accessibilityLabel={accessibilityLabel}
+          contentFit={contentFit}
+          transition={150}
+          onError={() => {
+            if (__DEV__) {
+              console.warn('[media] image could not be decoded', requestUrl);
+            }
+            setState({
+              url: requestUrl,
+              value: { status: 'failed', failure: { kind: 'decode', status: null } },
+            });
+          }}
+          style={style}
+        />
+      </Pressable>
+      <ImagePreviewModal
+        visible={previewOpen}
+        uri={current.uri}
+        onClose={() => setPreviewOpen(false)}
+        accessibilityLabel={accessibilityLabel}
+      />
+    </>
   );
 }
 

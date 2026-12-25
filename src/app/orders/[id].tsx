@@ -6,7 +6,6 @@ import {
   Alert,
   Pressable,
   ScrollView,
-  Share,
   StyleSheet,
   View,
 } from 'react-native';
@@ -35,6 +34,7 @@ import {
   useUpdateOrder,
 } from '@/features/orders/hooks';
 import { downloadAuthenticatedMedia } from '@/features/orders/api';
+import { saveImageToGallery } from '@/features/orders/save-image';
 import { ORDER_NUMBER_MAX_LENGTH, ORDER_NUMBER_PATTERN } from '@/features/orders/batch';
 import { toUploadFile } from '@/features/orders/upload';
 import type { Order, OrderImage, UploadFile } from '@/features/orders/types';
@@ -122,11 +122,19 @@ function ImageTile({
     try {
       const filename = `${orderNumber}-${image.position + 1}-${kind}.png`;
       const local = await downloadAuthenticatedMedia(url, filename);
-      await Share.share({
-        url: local,
-        message: t('orders:details.mobile.downloadedFile', { filename }),
-        title: filename,
-      });
+      const outcome = await saveImageToGallery(local, filename);
+      if (outcome === 'denied') {
+        Alert.alert(
+          t('orders:details.mobile.permissionTitle'),
+          t('orders:details.mobile.permissionBody'),
+        );
+        return;
+      }
+      if (outcome === 'saved') {
+        Alert.alert(
+          t('orders:details.mobile.downloadedFile', { filename }),
+        );
+      }
     } catch (error) {
       Alert.alert(
         t('orders:details.mobile.couldNotSaveImage'),

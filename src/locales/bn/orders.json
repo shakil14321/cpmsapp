@@ -348,7 +348,7 @@
     "saveChanges": "পরিবর্তন সংরক্ষণ করুন",
     "mobile": {
       "couldNotSaveImage": "ছবি সংরক্ষণ করা যায়নি",
-      "downloadedFile": "{{filename}} ডাউনলোড হয়েছে",
+      "downloadedFile": "{{filename}} আপনার গ্যালারিতে সংরক্ষিত হয়েছে।",
       "permissionTitle": "অনুমতি আবশ্যক",
       "permissionBody": "অর্ডারের ছবি পরিচালনা করতে ফটো অ্যাক্সেস দিন।",
       "imageReplacedTitle": "ছবি প্রতিস্থাপিত হয়েছে",
