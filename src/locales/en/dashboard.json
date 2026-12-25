@@ -76,8 +76,11 @@
     "selectedRange": "Selected range",
     "thisRange": "this range",
     "inRange": "{{achieved}} / {{target}} in {{range}} ({{percent}}%)",
+    "inRangeTotal": "{{achieved}} / {{target}} in {{range}} ({{rangePercent}}%) · Total: {{wholeAchieved}} / {{target}} ({{wholePercent}}%)",
     "wholePeriod": "Whole period: {{achieved}} / {{target}} ({{percent}}%)",
-    "periodProgress": "{{achieved}} / {{target}} ({{percent}}%)"
+    "periodProgress": "{{achieved}} / {{target}} ({{percent}}%)",
+    "percent": "{{percent}}%",
+    "empty": "No targets for this employee in the selected range."
   },
   "quickActions": {
     "title": "Quick actions",

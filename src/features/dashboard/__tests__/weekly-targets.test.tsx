@@ -1,11 +1,16 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import type { TargetAchievementRow } from '@/features/reports/types';
 
 import { WeeklyTargets } from '../weekly-targets';
 
 const mockUseTargetsReport = jest.fn();
+const mockPush = jest.fn();
+
+jest.mock('expo-router', () => ({
+  router: { push: (...args: unknown[]) => mockPush(...args) },
+}));
 
 jest.mock('@/features/reports/hooks', () => ({
   useTargetsReport: (params: unknown) => mockUseTargetsReport(params),
@@ -35,6 +40,7 @@ function ready(rows: TargetAchievementRow[]) {
 describe('WeeklyTargets', () => {
   beforeEach(() => {
     mockUseTargetsReport.mockReset();
+    mockPush.mockReset();
   });
 
   it('asks the report for the picked employee and the date window', async () => {
@@ -55,7 +61,7 @@ describe('WeeklyTargets', () => {
     });
   });
 
-  it('measures the selected range against the target, with the whole period as context', async () => {
+  it('measures the selected range and shows whole-period progress as total', async () => {
     ready([ROW]);
 
     await render(
@@ -69,7 +75,7 @@ describe('WeeklyTargets', () => {
     expect(screen.getByText('Cutter One')).toBeTruthy();
     // Earned in the window over the configured target (2 / 10 = 20%).
     expect(screen.getByText(/2 \/ 10 in Last 7 Days \(20%\)/)).toBeTruthy();
-    expect(screen.getByText(/Whole period: 3 \/ 10 \(30%\)/)).toBeTruthy();
+    expect(screen.getByText(/Total: 3 \/ 10 \(30%\)/)).toBeTruthy();
     expect(screen.getByText('Last 7 Days')).toBeTruthy();
   });
 
@@ -79,8 +85,16 @@ describe('WeeklyTargets', () => {
     await render(<WeeklyTargets employeeId="emp-1" />);
 
     expect(screen.getByText(/3 \/ 10 \(30%\)/)).toBeTruthy();
-    expect(screen.queryByText(/Whole period/)).toBeNull();
-    expect(screen.queryByText(/in this range/)).toBeNull();
+    expect(screen.queryByText(/Total:/)).toBeNull();
+  });
+
+  it('opens the target detail when a row is pressed', async () => {
+    ready([ROW]);
+
+    await render(<WeeklyTargets employeeId="emp-1" />);
+    fireEvent.press(screen.getByText('Cutter One'));
+
+    expect(mockPush).toHaveBeenCalledWith('/targets/t-1');
   });
 
   it('explains an empty list for the selected employee', async () => {

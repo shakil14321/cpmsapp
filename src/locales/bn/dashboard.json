@@ -76,8 +76,11 @@
     "selectedRange": "নির্বাচিত সীমা",
     "thisRange": "এই সীমা",
     "inRange": "{{range}}-এ {{achieved}} / {{target}} ({{percent}}%)",
+    "inRangeTotal": "{{range}}-এ {{achieved}} / {{target}} ({{rangePercent}}%) · মোট: {{wholeAchieved}} / {{target}} ({{wholePercent}}%)",
     "wholePeriod": "পুরো সময়কাল: {{achieved}} / {{target}} ({{percent}}%)",
-    "periodProgress": "{{achieved}} / {{target}} ({{percent}}%)"
+    "periodProgress": "{{achieved}} / {{target}} ({{percent}}%)",
+    "percent": "{{percent}}%",
+    "empty": "নির্বাচিত সীমায় এই কর্মীর কোনো লক্ষ্যমাত্রা নেই।"
   },
   "quickActions": {
     "title": "দ্রুত কাজ",
