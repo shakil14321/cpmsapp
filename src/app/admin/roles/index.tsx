@@ -1,9 +1,7 @@
 import { router, Stack, type Href } from 'expo-router';
 import { useMemo, useState } from 'react';
 import {
-  Alert,
   FlatList,
-  Pressable,
   RefreshControl,
   StyleSheet,
   View,
@@ -21,16 +19,11 @@ import { TextArea } from '@/components/ui/text-area';
 import { TextField } from '@/components/ui/text-field';
 import { Spacing } from '@/constants/theme';
 import { useSession } from '@/features/auth/session';
-import {
-  useCreateRole,
-  useDeleteRole,
-  useRoles,
-  useSetRoleActive,
-} from '@/features/rbac/hooks';
+import { useCreateRole, useRoles } from '@/features/rbac/hooks';
 import type { Role } from '@/features/rbac/types';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { errorMessage, errorSummary } from '@/lib/api/errors';
-import { formatNumber, humanize } from '@/lib/utils/format';
+import { formatNumber } from '@/lib/utils/format';
 
 const PAGE_SIZE = 20;
 
@@ -40,80 +33,28 @@ const STATUS_FILTERS: { value: 'all' | 'active' | 'inactive'; label: string }[] 
   { value: 'all', label: 'All' },
 ];
 
-function RoleRow({
-  role,
-  onToggle,
-  onDelete,
-  pending,
-  canManage,
-}: {
-  role: Role;
-  onToggle: () => void;
-  onDelete: () => void;
-  pending: boolean;
-  canManage: boolean;
-}) {
-  const modules = Array.from(
-    new Set(role.permissions.map((grant) => grant.permission.module)),
-  );
+function RoleRow({ role }: { role: Role }) {
+  const permissionCount = role.permissions.length;
+  const userCount = role.assigned_user_count;
 
   return (
-    <Card style={styles.row}>
-      <Pressable
-        onPress={() => router.push(`/admin/roles/${role.id}` as Href)}
-        accessibilityRole="button"
-        accessibilityLabel={`Open role ${role.name}`}
-        style={({ pressed }) => (pressed ? styles.pressed : undefined)}
-      >
-        <View style={styles.rowHeader}>
-          <View style={styles.rowTitles}>
-            <ThemedText type="smallBold" numberOfLines={1}>{role.name}</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              {role.code} · {role.is_system ? 'System role' : 'Custom role'}
-            </ThemedText>
-          </View>
-          <ActiveBadge active={role.is_active} />
+    <Card
+      style={styles.row}
+      onPress={() => router.push(`/admin/roles/${role.id}` as Href)}
+      accessibilityLabel={`Open role ${role.name}`}
+    >
+      <View style={styles.rowContent}>
+        <View style={styles.rowTitles}>
+          <ThemedText type="smallBold" numberOfLines={1}>{role.name}</ThemedText>
+          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+            {role.code} · {formatNumber(permissionCount)} permission
+            {permissionCount === 1 ? '' : 's'} · {formatNumber(userCount)} user
+            {userCount === 1 ? '' : 's'}
+          </ThemedText>
         </View>
-        {role.description ? (
-          <ThemedText type="small" themeColor="textSecondary">{role.description}</ThemedText>
-        ) : null}
-        <ThemedText type="small" themeColor="textSecondary">
-          {formatNumber(role.permissions.length)} permission
-          {role.permissions.length === 1 ? '' : 's'} ·{' '}
-          {formatNumber(role.assigned_user_count)} active user
-          {role.assigned_user_count === 1 ? '' : 's'}
-          {modules.length > 0 ? ` · ${modules.join(', ')}` : ''}
-        </ThemedText>
-      </Pressable>
-
-      {canManage ? (
-        <View style={styles.rowActions}>
-          <Button
-            label={role.is_active ? 'Deactivate' : 'Activate'}
-            variant="secondary"
-            disabled={pending || (role.is_system && role.is_active)}
-            onPress={onToggle}
-            style={styles.actionButton}
-          />
-          <Button
-            label="Delete"
-            variant="danger"
-            disabled={pending || role.is_system || role.assigned_user_count > 0}
-            onPress={onDelete}
-            style={styles.actionButton}
-          />
-        </View>
-      ) : null}
-      {canManage && role.is_system && role.is_active ? (
-        <ThemedText type="small" themeColor="textSecondary">
-          System roles cannot be deactivated or deleted.
-        </ThemedText>
-      ) : null}
-      {canManage && role.assigned_user_count > 0 ? (
-        <ThemedText type="small" themeColor="textSecondary">
-          Revoke this role from every user before deleting it.
-        </ThemedText>
-      ) : null}
+        <ActiveBadge active={role.is_active} />
+        <ThemedText type="small" themeColor="textSecondary">›</ThemedText>
+      </View>
     </Card>
   );
 }
@@ -145,8 +86,6 @@ function RolesAdmin() {
 
   const query = useRoles(params);
   const create = useCreateRole();
-  const setActive = useSetRoleActive();
-  const remove = useDeleteRole();
 
   const roles = query.data?.results ?? [];
   const count = query.data?.count ?? 0;
@@ -159,25 +98,6 @@ function RolesAdmin() {
     } finally {
       setRefreshing(false);
     }
-  };
-
-  const confirmDelete = (role: Role) => {
-    Alert.alert(
-      'Delete this role?',
-      `${role.name} is permanently removed. Deactivate it instead if it should be kept for history.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: () =>
-            remove.mutate(role.id, {
-              onSuccess: () => Alert.alert('Role deleted', `${role.name} was removed.`),
-              onError: (error) => Alert.alert('Could not delete role', errorSummary(error)),
-            }),
-        },
-      ],
-    );
   };
 
   const submitCreate = () => {
@@ -222,7 +142,6 @@ function RolesAdmin() {
           returnKeyType="search"
         />
         <ChoiceRow
-          label="Status"
           options={STATUS_FILTERS}
           value={status}
           onChange={(value) => {
@@ -235,14 +154,13 @@ function RolesAdmin() {
             {query.data ? `${formatNumber(count)} role${count === 1 ? '' : 's'}` : 'Loading…'}
           </ThemedText>
           {canManage ? (
-            <Button label="New role" onPress={() => setCreateOpen(true)} />
+            <Button
+              label="New role"
+              size="sm"
+              onPress={() => setCreateOpen(true)}
+            />
           ) : null}
         </View>
-        <ThemedText type="small" themeColor="textSecondary">
-          Roles are the only source of business permissions. Permissions are
-          granted per scope; a user&apos;s effective access is the union of their
-          active roles, narrowed by restrictions.
-        </ThemedText>
       </View>
 
       {query.isPending ? (
@@ -260,23 +178,7 @@ function RolesAdmin() {
         <FlatList
           data={roles}
           keyExtractor={(role) => role.id}
-          renderItem={({ item }) => (
-            <RoleRow
-              role={item}
-              pending={setActive.isPending || remove.isPending}
-              canManage={canManage}
-              onToggle={() =>
-                setActive.mutate(
-                  { id: item.id, active: !item.is_active },
-                  {
-                    onError: (error) =>
-                      Alert.alert('Could not change role state', errorSummary(error)),
-                  },
-                )
-              }
-              onDelete={() => confirmDelete(item)}
-            />
-          )}
+          renderItem={({ item }) => <RoleRow role={item} />}
           contentContainerStyle={styles.listContent}
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />
@@ -290,7 +192,7 @@ function RolesAdmin() {
             </View>
           }
           ListFooterComponent={
-            count > 0 ? (
+            count > 0 && totalPages > 1 ? (
               <View style={styles.pagination}>
                 <Button
                   label="Previous"
@@ -318,7 +220,6 @@ function RolesAdmin() {
       <ModalSheet
         visible={createOpen}
         title="New role"
-        description="The role starts with no permissions and no users. Add grants after creating it."
         onClose={() => setCreateOpen(false)}
         footer={
           <>
@@ -338,7 +239,7 @@ function RolesAdmin() {
           label="Code"
           value={code}
           onChangeText={setCode}
-          placeholder="Generated from the name when left blank"
+          placeholder="Optional"
           autoCapitalize="none"
           autoCorrect={false}
         />
@@ -346,7 +247,6 @@ function RolesAdmin() {
           label="Description"
           value={description}
           onChangeText={setDescription}
-          placeholder="What is this role for?"
           maxLength={500}
         />
       </ModalSheet>
@@ -375,7 +275,7 @@ const styles = StyleSheet.create({
   toolbar: {
     paddingHorizontal: Spacing.three,
     paddingTop: Spacing.two,
-    gap: Spacing.one,
+    gap: Spacing.two,
   },
   toolbarRow: {
     flexDirection: 'row',
@@ -391,24 +291,15 @@ const styles = StyleSheet.create({
   },
   row: {
     padding: Spacing.three,
-    gap: Spacing.two,
   },
-  rowHeader: {
+  rowContent: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
+    alignItems: 'center',
     gap: Spacing.two,
   },
   rowTitles: {
     flex: 1,
     gap: 2,
-  },
-  rowActions: {
-    flexDirection: 'row',
-    gap: Spacing.two,
-  },
-  actionButton: {
-    flex: 1,
   },
   empty: {
     flex: 1,
@@ -430,8 +321,5 @@ const styles = StyleSheet.create({
   },
   error: {
     color: '#DC2626',
-  },
-  pressed: {
-    opacity: 0.85,
   },
 });
