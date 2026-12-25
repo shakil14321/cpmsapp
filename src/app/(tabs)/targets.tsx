@@ -1,14 +1,18 @@
 import { router, type Href } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  Animated,
   FlatList,
+  Modal,
   Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LoadingView, StateView } from '@/components/feedback/screen-states';
 import { useSession } from '@/features/auth/session';
@@ -17,6 +21,7 @@ import { ScreenHeader } from '@/components/layout/screen-header';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Dropdown } from '@/components/ui/dropdown';
 import { Spacing } from '@/constants/theme';
 import { TargetProgress } from '@/features/targets/components/target-progress';
 import { useTargetConfigurations, useTargets } from '@/features/targets/hooks';
@@ -37,7 +42,7 @@ import {
   type DepartmentCode,
   type PeriodType,
 } from '@/lib/api/types';
-import { formatDate, formatNumber, humanize } from '@/lib/utils/format';
+import { formatDate, formatNumber } from '@/lib/utils/format';
 
 const PAGE_SIZE = 20;
 
@@ -50,91 +55,17 @@ const SORTS: { value: string; labelKey: string }[] = [
   { value: 'created_at', labelKey: 'targets:sorts.createdAsc' },
 ];
 
-function FilterChip({
-  group,
-  label,
-  active,
-  onPress,
-}: {
-  /** Row this chip belongs to, so the label reads on its own. */
-  group: string;
-  label: string;
-  active: boolean;
-  onPress: () => void;
-}) {
-  const theme = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityState={{ selected: active }}
-      accessibilityLabel={`${group}: ${label}`}
-      style={[
-        styles.chip,
-        {
-          backgroundColor: active
-            ? theme.backgroundSelected
-            : theme.backgroundElement,
-        },
-      ]}
-    >
-      <ThemedText type="small" themeColor={active ? 'text' : 'textSecondary'}>
-        {label}
-      </ThemedText>
-    </Pressable>
-  );
-}
-
-/** One labelled row of mutually exclusive filter chips, `null` meaning "All". */
-function ChipRow<T extends string>({
-  label,
-  allLabel,
-  options,
-  value,
-  onChange,
-}: {
-  label: string;
-  allLabel: string;
-  options: { value: T; label: string }[];
-  value: T | null;
-  onChange: (next: T | null) => void;
-}) {
-  return (
-    <View style={styles.chipRow}>
-      <ThemedText
-        type="small"
-        themeColor="textSecondary"
-        style={styles.chipLabel}
-      >
-        {label}
-      </ThemedText>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.chips}
-      >
-        <FilterChip
-          group={label}
-          label={allLabel}
-          active={value === null}
-          onPress={() => onChange(null)}
-        />
-        {options.map((option) => (
-          <FilterChip
-            key={option.value}
-            group={label}
-            label={option.label}
-            active={value === option.value}
-            onPress={() => onChange(option.value)}
-          />
-        ))}
-      </ScrollView>
-    </View>
-  );
+function initialsOf(fullName: string): string {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  const first = parts[0][0] ?? '';
+  const last = parts.length > 1 ? (parts[parts.length - 1][0] ?? '') : '';
+  return `${first}${last}`.toUpperCase();
 }
 
 function TargetRow({ target }: { target: EmployeeTarget }) {
   const { t } = useTranslation();
+  const theme = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
@@ -143,13 +74,25 @@ function TargetRow({ target }: { target: EmployeeTarget }) {
       style={({ pressed }) => (pressed ? styles.pressed : undefined)}
     >
       <Card style={styles.row}>
-        <View style={styles.rowTitles}>
-          <ThemedText type="smallBold" numberOfLines={1}>
-            {target.employee.full_name}
-          </ThemedText>
-          <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-            {target.employee.employee_code} · {enumLabel('department', target.department)} ·{' '}
-            {enumLabel('period', target.period_type)}
+        <View style={styles.rowHeader}>
+          <View
+            style={[styles.avatar, { backgroundColor: theme.colors.surfaceAlt }]}
+          >
+            <ThemedText type="smallBold">
+              {initialsOf(target.employee.full_name)}
+            </ThemedText>
+          </View>
+          <View style={styles.rowTitles}>
+            <ThemedText type="smallBold" numberOfLines={1}>
+              {target.employee.full_name}
+            </ThemedText>
+            <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+              {target.employee.employee_code} · {enumLabel('department', target.department)} ·{' '}
+              {enumLabel('period', target.period_type)}
+            </ThemedText>
+          </View>
+          <ThemedText type="small" themeColor="textSecondary">
+            ›
           </ThemedText>
         </View>
 
@@ -174,42 +117,48 @@ function ScheduledCard({
   onOpen?: (configurationId: string) => void;
 }) {
   const { t } = useTranslation();
+  const theme = useTheme();
   return (
-    <Card variant="alt" style={styles.scheduled}>
+    <View style={styles.scheduledSection}>
       <ThemedText type="smallBold">{t('targets:scheduled.title')}</ThemedText>
-      <ThemedText type="small" themeColor="textSecondary">
-        {t('targets:scheduled.description')}
-        {onOpen ? ` ${t('targets:scheduled.tapToEdit')}` : ''}
-      </ThemedText>
       {configurations.map((configuration) => {
         const schedule = describeConfigurationSchedule(configuration);
         return (
-          <Pressable
+          <Card
             key={configuration.id}
-            disabled={!onOpen}
-            accessibilityRole={onOpen ? 'button' : undefined}
+            style={styles.row}
+            onPress={onOpen ? () => onOpen(configuration.id) : undefined}
             accessibilityLabel={
               onOpen
                 ? t('targets:scheduled.editA11y', { name: configuration.employee.full_name })
                 : undefined
             }
-            onPress={() => onOpen?.(configuration.id)}
-            style={({ pressed }) => [
-              styles.scheduledRow,
-              pressed && styles.pressed,
-            ]}
           >
-            <View style={styles.rowTitles}>
-              <ThemedText type="smallBold" numberOfLines={1}>
-                {configuration.employee.full_name}
-              </ThemedText>
-              <ThemedText
-                type="small"
-                themeColor="textSecondary"
-                numberOfLines={1}
+            <View style={styles.rowHeader}>
+              <View
+                style={[styles.avatar, { backgroundColor: theme.colors.surfaceAlt }]}
               >
-                {enumLabel('department', configuration.department)} · {schedule.currentLine}
-              </ThemedText>
+                <ThemedText type="smallBold">
+                  {initialsOf(configuration.employee.full_name)}
+                </ThemedText>
+              </View>
+              <View style={styles.rowTitles}>
+                <ThemedText type="smallBold" numberOfLines={1}>
+                  {configuration.employee.full_name}
+                </ThemedText>
+                <ThemedText
+                  type="small"
+                  themeColor="textSecondary"
+                  numberOfLines={1}
+                >
+                  {enumLabel('department', configuration.department)} · {schedule.currentLine}
+                </ThemedText>
+              </View>
+              {onOpen ? (
+                <ThemedText type="small" themeColor="textSecondary">
+                  ›
+                </ThemedText>
+              ) : null}
             </View>
             {schedule.initialStartLine ? (
               <ThemedText type="small" themeColor="textSecondary">
@@ -221,22 +170,41 @@ function ScheduledCard({
                 {schedule.pendingUpdateLine}
               </ThemedText>
             ) : null}
-          </Pressable>
+          </Card>
         );
       })}
-    </Card>
+    </View>
   );
 }
 
 function TargetsList() {
   const { t } = useTranslation();
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
+  const sidebarWidth = Math.round(windowWidth * 0.82);
+  const [slideAnim] = useState(() => new Animated.Value(0));
   const { can } = useSession();
   const canManage = can('targets.manage_targets');
   const [department, setDepartment] = useState<DepartmentCode | null>(null);
   const [periodType, setPeriodType] = useState<PeriodType | null>(null);
   const [ordering, setOrdering] = useState(DEFAULT_ORDERING);
+  const [filterDrawerVisible, setFilterDrawerVisible] = useState(false);
+  const [draftDepartment, setDraftDepartment] = useState<DepartmentCode | null>(null);
+  const [draftPeriodType, setDraftPeriodType] = useState<PeriodType | null>(null);
+  const [draftOrdering, setDraftOrdering] = useState(DEFAULT_ORDERING);
   const [page, setPage] = useState(1);
   const [refreshing, setRefreshing] = useState(false);
+
+  useEffect(() => {
+    if (!filterDrawerVisible) return;
+    slideAnim.setValue(-sidebarWidth);
+    Animated.timing(slideAnim, {
+      toValue: 0,
+      duration: 220,
+      useNativeDriver: true,
+    }).start();
+  }, [filterDrawerVisible, sidebarWidth, slideAnim]);
 
   const params = useMemo(
     () => ({
@@ -267,6 +235,23 @@ function TargetsList() {
   const totalPages = Math.max(1, Math.ceil(count / PAGE_SIZE));
   const hasFilters = department !== null || periodType !== null;
 
+  const openFilters = () => {
+    setDraftDepartment(department);
+    setDraftPeriodType(periodType);
+    setDraftOrdering(ordering);
+    setFilterDrawerVisible(true);
+  };
+
+  const closeFilters = () => setFilterDrawerVisible(false);
+
+  const applyFilters = () => {
+    setDepartment(draftDepartment);
+    setPeriodType(draftPeriodType);
+    setOrdering(draftOrdering);
+    setPage(1);
+    setFilterDrawerVisible(false);
+  };
+
   const onRefresh = async () => {
     setRefreshing(true);
     try {
@@ -280,75 +265,45 @@ function TargetsList() {
     <View style={styles.screen}>
       <ScreenHeader
         title={t('targets:title')}
-        subtitle={query.data ? t('targets:total', { count: formatNumber(count) }) : t('common:actions.loading')}
         right={
-          canManage ? (
+          <>
             <Pressable
-              onPress={() => router.push('/targets/new' as Href)}
-              hitSlop={8}
+              onPress={openFilters}
+              hitSlop={12}
               accessibilityRole="button"
-              accessibilityLabel={t('targets:createA11y')}
+              accessibilityLabel={t('common:actions.filter')}
+              style={[
+                styles.filterButton,
+                { backgroundColor: theme.colors.surfaceAlt },
+              ]}
             >
-              <ThemedText type="small" themeColor="text" style={styles.link}>
-                {t('common:actions.new')}
+              <ThemedText type="small" themeColor="text" style={styles.filterLabel}>
+                {t('common:actions.filter')}
               </ThemedText>
             </Pressable>
-          ) : null
+            {canManage ? (
+              <Pressable
+                onPress={() => router.push('/targets/new' as Href)}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={t('targets:createA11y')}
+              >
+                <ThemedText type="small" themeColor="text" style={styles.link}>
+                  {t('common:actions.new')}
+                </ThemedText>
+              </Pressable>
+            ) : null}
+          </>
         }
       />
 
-      <View style={styles.toolbar}>
-        <ChipRow
-          label={t('targets:filters.department')}
-          allLabel={t('targets:filters.all')}
-          options={DEPARTMENTS.map((option) => ({ value: option.value, label: enumLabel('department', option.value, option.label) }))}
-          value={department}
-          onChange={(next) => {
-            setDepartment(next);
-            setPage(1);
-          }}
-        />
-        <ChipRow
-          label={t('targets:filters.period')}
-          allLabel={t('targets:filters.all')}
-          options={PERIOD_TYPES.map((option) => ({ value: option.value, label: enumLabel('period', option.value, option.label) }))}
-          value={periodType}
-          onChange={(next) => {
-            setPeriodType(next);
-            setPage(1);
-          }}
-        />
-        <View style={styles.chipRow}>
-          <ThemedText
-            type="small"
-            themeColor="textSecondary"
-            style={styles.chipLabel}
-          >
-            {t('targets:filters.sort')}
+      {query.data ? (
+        <View style={styles.toolbar}>
+          <ThemedText type="small" themeColor="textSecondary">
+            {t('targets:total', { count: formatNumber(count) })}
           </ThemedText>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.chips}
-          >
-            {SORTS.map((sort) => (
-              <FilterChip
-                key={sort.value}
-                group={t('targets:filters.sort')}
-                label={t(sort.labelKey)}
-                active={ordering === sort.value}
-                onPress={() => {
-                  setOrdering(sort.value);
-                  setPage(1);
-                }}
-              />
-            ))}
-          </ScrollView>
         </View>
-        <ThemedText type="small" themeColor="textSecondary">
-          {query.data ? t('targets:total', { count: formatNumber(count) }) : ''}
-        </ThemedText>
-      </View>
+      ) : null}
 
       {query.isPending ? (
         <LoadingView label={t('targets:loading')} />
@@ -395,15 +350,6 @@ function TargetsList() {
             <View style={styles.empty}>
               <StateView
                 title={hasFilters ? t('targets:emptyFilteredTitle') : t('targets:emptyScheduledTitle')}
-                description={
-                  hasFilters
-                    ? t('targets:emptyFilteredDescription')
-                    : scheduled.length > 0
-                      ? t('targets:emptyScheduledDescription')
-                      : canManage
-                        ? t('targets:emptyManageDescription')
-                        : t('targets:emptyReadOnlyDescription')
-                }
               />
             </View>
           }
@@ -432,6 +378,137 @@ function TargetsList() {
           }
         />
       )}
+
+      {/* Slide-in filter sidebar */}
+      <Modal
+        visible={filterDrawerVisible}
+        transparent
+        animationType="none"
+        onRequestClose={closeFilters}
+      >
+        <View style={styles.sidebarOverlay}>
+          <Animated.View
+            style={[
+              styles.sidebarPanel,
+              {
+                width: sidebarWidth,
+                backgroundColor: theme.colors.surface,
+                paddingTop: insets.top + Spacing.three,
+                transform: [{ translateX: slideAnim }],
+              },
+            ]}
+          >
+            <View style={styles.sidebarHeader}>
+              <ThemedText type="smallBold">
+                {t('common:actions.filter')}
+              </ThemedText>
+              <Pressable
+                onPress={closeFilters}
+                hitSlop={12}
+                accessibilityRole="button"
+                accessibilityLabel={t('common:actions.close')}
+              >
+                <ThemedText
+                  type="small"
+                  style={{ color: theme.colors.text }}
+                >
+                  ✕
+                </ThemedText>
+              </Pressable>
+            </View>
+
+            <ScrollView
+              style={styles.sidebarScroll}
+              contentContainerStyle={styles.sidebarContent}
+              keyboardShouldPersistTaps="handled"
+            >
+              <Dropdown
+                label={t('targets:filters.department')}
+                options={[
+                  { value: '', label: t('targets:filters.all') },
+                  ...DEPARTMENTS.map((option) => ({
+                    value: option.value,
+                    label: enumLabel('department', option.value, option.label),
+                  })),
+                ]}
+                value={draftDepartment ?? ''}
+                placeholder={t('targets:filters.all')}
+                onChange={(next) =>
+                  setDraftDepartment(next ? (next as DepartmentCode) : null)
+                }
+              />
+              <Dropdown
+                label={t('targets:filters.period')}
+                options={[
+                  { value: '', label: t('targets:filters.all') },
+                  ...PERIOD_TYPES.map((option) => ({
+                    value: option.value,
+                    label: enumLabel('period', option.value, option.label),
+                  })),
+                ]}
+                value={draftPeriodType ?? ''}
+                placeholder={t('targets:filters.all')}
+                onChange={(next) =>
+                  setDraftPeriodType(next ? (next as PeriodType) : null)
+                }
+              />
+              <Dropdown
+                label={t('targets:filters.sort')}
+                options={SORTS.map((sort) => ({
+                  value: sort.value,
+                  label: t(sort.labelKey),
+                }))}
+                value={draftOrdering}
+                onChange={(next) => setDraftOrdering(next ?? DEFAULT_ORDERING)}
+              />
+            </ScrollView>
+
+            <View
+              style={[
+                styles.sidebarActions,
+                { paddingBottom: insets.bottom + Spacing.three },
+              ]}
+            >
+              <Pressable
+                onPress={() => {
+                  setDraftDepartment(null);
+                  setDraftPeriodType(null);
+                  setDraftOrdering(DEFAULT_ORDERING);
+                }}
+                style={styles.sidebarClear}
+                accessibilityRole="button"
+                accessibilityLabel={t('common:actions.clear')}
+              >
+                <ThemedText type="small" themeColor="textSecondary">
+                  {t('common:actions.clear')}
+                </ThemedText>
+              </Pressable>
+              <Pressable
+                onPress={applyFilters}
+                style={[
+                  styles.sidebarApply,
+                  { backgroundColor: theme.colors.primary },
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel={t('common:actions.apply')}
+              >
+                <ThemedText
+                  type="smallBold"
+                  style={{ color: theme.colors.onPrimary ?? '#ffffff' }}
+                >
+                  {t('common:actions.apply')}
+                </ThemedText>
+              </Pressable>
+            </View>
+          </Animated.View>
+          <Pressable
+            style={styles.sidebarBackdrop}
+            onPress={closeFilters}
+            accessibilityRole="button"
+            accessibilityLabel={t('common:actions.close')}
+          />
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -459,26 +536,59 @@ const styles = StyleSheet.create({
   toolbar: {
     paddingHorizontal: Spacing.three,
     paddingTop: Spacing.two,
-    gap: Spacing.one,
   },
-  chipRow: {
+  filterButton: {
+    padding: Spacing.two,
+    borderRadius: Spacing.two,
+  },
+  filterLabel: {
+    fontSize: 13,
+    lineHeight: 20,
+    fontWeight: '600',
+  },
+  sidebarOverlay: {
+    flex: 1,
     flexDirection: 'row',
-    alignItems: 'center',
+  },
+  sidebarBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.45)',
+  },
+  sidebarPanel: {
+    height: '100%',
+    paddingHorizontal: Spacing.three,
     gap: Spacing.two,
   },
-  chipLabel: {
-    width: 84,
-  },
-  chips: {
+  sidebarHeader: {
     flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    gap: Spacing.one,
-    paddingVertical: Spacing.one,
+    marginBottom: Spacing.one,
   },
-  chip: {
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.one,
-    borderRadius: Spacing.four,
+  sidebarScroll: {
+    flexGrow: 1,
+  },
+  sidebarContent: {
+    gap: Spacing.two,
+    paddingBottom: Spacing.three,
+  },
+  sidebarActions: {
+    flexDirection: 'row',
+    gap: Spacing.two,
+    paddingTop: Spacing.two,
+  },
+  sidebarClear: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: Spacing.two,
+  },
+  sidebarApply: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: Spacing.two,
+    borderRadius: Spacing.two,
   },
   listContent: {
     flexGrow: 1,
@@ -490,18 +600,24 @@ const styles = StyleSheet.create({
     padding: Spacing.three,
     gap: Spacing.two,
   },
-  rowTitles: {
-    gap: 2,
-  },
-  scheduled: {
-    padding: Spacing.three,
+  rowHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: Spacing.two,
   },
-  scheduledRow: {
-    gap: Spacing.one,
-    paddingTop: Spacing.two,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: 'rgba(127, 127, 127, 0.35)',
+  avatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rowTitles: {
+    flex: 1,
+    gap: 2,
+  },
+  scheduledSection: {
+    gap: Spacing.two,
   },
   empty: {
     flex: 1,
